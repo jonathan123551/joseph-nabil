@@ -254,9 +254,9 @@
                                                        : ($booking->status==='rejected' ? 'prism-pill-rose' : 'prism-pill-sky') }}">
                                 {{ $booking->status }}
                             </span>
-                            @if($bookingTime)
+                            @if($booking->created_at)
                             <div class="mt-1 text-[10px] text-[color:var(--prism-text-3)] font-medium" dir="ltr">
-                                🕒 {{ $bookingTime }}
+                                🕒 {{ $booking->created_at->format('d/m/Y') }} • {{ $bookingTime }}
                             </div>
                             @endif
                         </td>
@@ -351,9 +351,9 @@
                                                    : ($booking->status==='rejected' ? 'prism-pill-rose' : 'prism-pill-sky') }}">
                             {{ $booking->status }}
                         </span>
-                        @if($bookingTime)
+                        @if($booking->created_at)
                         <span class="text-[10px] text-[color:var(--prism-text-3)] font-medium" dir="ltr">
-                            🕒 {{ $bookingTime }}
+                            🕒 {{ $booking->created_at->format('d/m/Y') }} • {{ $bookingTime }}
                         </span>
                         @endif
                     </div>
