@@ -22,6 +22,21 @@
         ->where('status', 'approved')
         ->filter(fn ($b) => (int) ($b->discount_percent ?? 0) > 0)
         ->count();
+
+    /** WhatsApp ticket-delivery metrics (computed from the same withCount
+     *  aliases the list already loaded — no extra queries). Counted over
+     *  approved bookings only, since pending/rejected bookings have no QR
+     *  to deliver. pending = total approved tickets − sent − failed. */
+    $totalBookings   = $bookings->count();
+    $bkApprovedCol   = $bookings->where('status', 'approved');
+    $ticketsSent     = (int) $bkApprovedCol->sum('tickets_sent_count');
+    $ticketsFailed   = (int) $bkApprovedCol->sum('tickets_failed_count');
+    $ticketsPending  = max(0, $bkTickets - $ticketsSent - $ticketsFailed);
+    // Approved bookings still missing at least one delivered ticket — the
+    // target set for the "resend all undelivered" bulk action.
+    $undeliveredBookings = $bkApprovedCol
+        ->filter(fn ($b) => (int) $b->tickets_sent_count < (int) $b->tickets_count)
+        ->count();
 @endphp
 
 <section class="space-y-5">
@@ -85,6 +100,47 @@
         @endif
     </div>
 
+    {{-- ===================== WHATSAPP DELIVERY METRICS ===================== --}}
+    {{-- Counters required by spec: Total Bookings · Tickets Sent · Tickets
+         Failed · Tickets Pending. Colour-coded to match the delivery badges. --}}
+    <div class="prism-stat-strip prism-fade-up">
+        <div class="prism-stat-strip-item">
+            <span class="prism-stat-strip-label" data-i18n="adm_bk_metric_total">الحجوزات</span>
+            <span class="prism-stat-strip-val">{{ $totalBookings }}</span>
+        </div>
+        <div class="prism-stat-strip-item">
+            <span class="prism-stat-strip-label" data-i18n="adm_bk_metric_sent">تم الإرسال</span>
+            <span class="prism-stat-strip-val prism-stat-strip-val-emerald">{{ $ticketsSent }}</span>
+        </div>
+        <div class="prism-stat-strip-item">
+            <span class="prism-stat-strip-label" data-i18n="adm_bk_metric_failed">فشل الإرسال</span>
+            <span class="prism-stat-strip-val prism-stat-strip-val-rose">{{ $ticketsFailed }}</span>
+        </div>
+        <div class="prism-stat-strip-item">
+            <span class="prism-stat-strip-label" data-i18n="adm_bk_metric_pending">قيد الانتظار</span>
+            <span class="prism-stat-strip-val prism-stat-strip-val-gold">{{ $ticketsPending }}</span>
+        </div>
+    </div>
+
+    {{-- ===================== BULK: RESEND UNDELIVERED ===================== --}}
+    {{-- Prominent action above the table. Confirms first, shows the number of
+         affected bookings, then dispatches one approved-template
+         (ticket_clean_final) per unique phone through the queue. Only renders
+         when there is something to resend. --}}
+    @if($undeliveredBookings > 0)
+        <div class="prism-fade-up">
+            <form action="{{ route('admin.bookings.resend-undelivered') }}" method="POST"
+                  data-pt-confirm='{"tone":"warn","title":"إعادة إرسال التذاكر غير المستلمة؟","body":"يوجد {{ $undeliveredBookings }} حجز لم تُستلم تذاكره بالكامل. سيتم إرسال قالب الواتساب (ticket_clean_final) لإعادة الإرسال عبر الطابور.","okLabel":"إعادة الإرسال","cancelLabel":"إلغاء","okVariant":"emerald","i18nKeys":{"title":"adm_bk_resend_undelivered_title","okLabel":"adm_bk_resend_undelivered_ok","cancelLabel":"common_cancel"}}'>
+                @csrf
+                <button type="submit" class="prism-btn-cyan text-xs inline-flex items-center gap-2">
+                    <span aria-hidden="true">📩</span>
+                    <span data-i18n="adm_bk_resend_undelivered_btn">إعادة إرسال جميع التذاكر غير المستلمة</span>
+                    <span class="font-mono opacity-80" dir="ltr">({{ $undeliveredBookings }})</span>
+                </button>
+            </form>
+        </div>
+    @endif
+
     {{-- ========================== FILTERS / TOOLBAR ========================== --}}
     <div class="prism-toolbar prism-toolbar-sticky prism-fade-up">
         <div class="flex items-center gap-2 flex-1 min-w-0">
@@ -125,6 +181,16 @@
                     </option>
                 @endforeach
             </select>
+
+            {{-- WhatsApp delivery filter — lets the admin isolate failed
+                 (or pending / sent) deliveries to action them. --}}
+            <select id="deliveryFilter" class="prism-input text-xs"
+                    style="max-width: 180px; min-height: 38px; padding: 6px 10px;">
+                <option value="" data-i18n="adm_bk_delivery_all">كل التسليمات</option>
+                <option value="sent" data-i18n="adm_bk_delivery_sent">تم الإرسال</option>
+                <option value="failed" data-i18n="adm_bk_delivery_failed">فشل الإرسال</option>
+                <option value="pending" data-i18n="adm_bk_delivery_pending">قيد الانتظار</option>
+            </select>
         </div>
     </div>
 
@@ -139,6 +205,7 @@
                         <th class="pt-rtl-text text-start" data-i18n="adm_bk_col_show">العرض / الموعد</th>
                         <th class="text-center" data-i18n="adm_bk_col_status">الحالة</th>
                         <th class="text-center" data-i18n="adm_bk_col_ticket">التذاكر</th>
+                        <th class="text-center" data-i18n="adm_bk_col_delivery">التسليم</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -151,11 +218,13 @@
                         $sent    = (int) $booking->tickets_sent_count;
                         $allSent = $total > 0 && $sent === $total;
                         $bookingTime = $booking->created_at ? $booking->created_at->format('g:i A') : '';
+                        $deliveryStatus = $booking->whatsapp_delivery_status;
                     @endphp
                     <tr class="booking-row hover:bg-[color:var(--prism-surface-hover)] cursor-pointer transition-colors duration-200"
                         onclick="window.location='{{ route('admin.bookings.show', $booking) }}'"
                         data-search="{{ strtolower($booking->full_name.' '.$booking->phone.' '.$booking->reference_code.' '.$bookingTime) }}"
                         data-status="{{ $booking->status }}"
+                        data-delivery="{{ $booking->status === 'approved' ? $deliveryStatus : '' }}"
                         data-datetime="{{ $dt }}">
                         
                         <td class="align-middle font-mono text-xs font-semibold" style="color: var(--prism-text);">
@@ -204,6 +273,21 @@
                                 @endif
                             </div>
                         </td>
+
+                        <td class="align-middle text-center">
+                            @if($booking->status === 'approved')
+                                @php
+                                    $delCfg = [
+                                        'sent'    => ['prism-pill-emerald', 'تم الإرسال', 'adm_bk_delivery_sent'],
+                                        'failed'  => ['prism-pill-rose', 'فشل الإرسال', 'adm_bk_delivery_failed'],
+                                        'pending' => ['prism-pill-amber', 'قيد الانتظار', 'adm_bk_delivery_pending'],
+                                    ][$deliveryStatus] ?? ['prism-pill-amber', 'قيد الانتظار', 'adm_bk_delivery_pending'];
+                                @endphp
+                                <span class="prism-pill {{ $delCfg[0] }}" data-i18n="{{ $delCfg[2] }}">{{ $delCfg[1] }}</span>
+                            @else
+                                <span class="text-[color:var(--prism-text-3)] text-xs">—</span>
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
                 </tbody>
@@ -222,11 +306,13 @@
                 $sent    = (int) $booking->tickets_sent_count;
                 $allSent = $total > 0 && $sent === $total;
                 $bookingTime = $booking->created_at ? $booking->created_at->format('g:i A') : '';
+                $deliveryStatus = $booking->whatsapp_delivery_status;
             @endphp
 
             <div class="prism-glass prism-card-hover p-4 text-xs booking-card prism-fade-up relative overflow-hidden"
                  data-search="{{ strtolower($booking->full_name.' '.$booking->phone.' '.$booking->reference_code.' '.$bookingTime) }}"
                  data-status="{{ $booking->status }}"
+                 data-delivery="{{ $booking->status === 'approved' ? $deliveryStatus : '' }}"
                  data-datetime="{{ $dt }}">
                  
                 {{-- Massive touch target stretched link --}}
@@ -273,10 +359,15 @@
                         </span>
                         
                         @if($booking->status === 'approved')
-                        <div class="flex items-center gap-1.5">
-                            <span class="w-2.5 h-2.5 rounded-full"
-                                  style="background: {{ $allSent ? 'var(--prism-emerald)' : 'var(--prism-rose)' }};
-                                         box-shadow: 0 0 8px {{ $allSent ? 'rgba(52,211,153,0.7)' : 'rgba(251,113,133,0.7)' }};"></span>
+                        @php
+                            $delCfg = [
+                                'sent'    => ['prism-pill-emerald', 'تم الإرسال', 'adm_bk_delivery_sent'],
+                                'failed'  => ['prism-pill-rose', 'فشل الإرسال', 'adm_bk_delivery_failed'],
+                                'pending' => ['prism-pill-amber', 'قيد الانتظار', 'adm_bk_delivery_pending'],
+                            ][$deliveryStatus] ?? ['prism-pill-amber', 'قيد الانتظار', 'adm_bk_delivery_pending'];
+                        @endphp
+                        <div class="flex items-center gap-2">
+                            <span class="prism-pill {{ $delCfg[0] }} text-[10px]" data-i18n="{{ $delCfg[2] }}">{{ $delCfg[1] }}</span>
                             <span class="text-[color:var(--prism-text-3)] font-mono text-[11px]" dir="ltr">
                                 {{ $sent }}/{{ $total }}
                             </span>
@@ -304,6 +395,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     const search = document.getElementById('searchInput');
     const dt     = document.getElementById('dateTimeFilter');
+    const delivery = document.getElementById('deliveryFilter');
     const statusRadios = document.querySelectorAll('input[name="statusSegment"]');
     const items  = document.querySelectorAll('.booking-row, .booking-card');
     const empty  = document.getElementById('emptyFilterState');
@@ -317,11 +409,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function filter(){
         const s = search.value.toLowerCase();
         const status = getStatus();
+        const del = delivery ? delivery.value : '';
         let visible = 0;
         items.forEach(el=>{
             const ok =
                 el.dataset.search.includes(s) &&
                 (!status || el.dataset.status===status) &&
+                (!del || el.dataset.delivery===del) &&
                 (!dt.value || el.dataset.datetime===dt.value);
             el.style.display = ok ? '' : 'none';
             if (ok) visible++;
@@ -340,11 +434,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     search.addEventListener('input', debouncedFilter);
     dt.addEventListener('change', filter);
+    if (delivery) delivery.addEventListener('change', filter);
     statusRadios.forEach(r => r.addEventListener('change', filter));
 
     if (reset) reset.addEventListener('click', () => {
         search.value = '';
         dt.value = '';
+        if (delivery) delivery.value = '';
         document.getElementById('seg-all').checked = true;
         filter();
     });
