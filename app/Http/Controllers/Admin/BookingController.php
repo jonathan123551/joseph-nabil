@@ -512,19 +512,21 @@ class BookingController extends Controller
     }
 
     /* =======================
-     | BULK RESEND — FAILED DELIVERIES ONLY
+     | BULK RESEND — ALL NOT-YET-RECEIVED TICKETS
      |
-     | Resends the approved template ONLY for tickets whose last delivery
-     | attempt FAILED (delivery_status = 'failed'), across all approved
-     | bookings. Tickets that are merely 'pending' (e.g. the customer never
-     | tapped the template button yet) are intentionally NOT targeted — this
-     | action is for recovering genuine delivery failures, not for nagging
-     | customers who simply haven't opened WhatsApp. One template per unique
-     | phone; everything goes through the queue.
+     | Resends the approved template for EVERY ticket that has not been
+     | received yet (whatsapp_sent = false), across all approved bookings.
+     | This deliberately covers BOTH:
+     |   • 'failed' tickets (a send attempt was rejected), and
+     |   • 'pending' / never-sent tickets (e.g. customers from before the
+     |     WhatsApp sender-number change who never got a message at all).
+     | Only tickets already received (whatsapp_sent = true) are excluded.
+     | One template per unique phone; everything goes through the queue.
+     | Pending/rejected bookings have no QR built, so they are excluded.
      ======================= */
     public function resendAllUndelivered(Request $request)
     {
-        $tickets = Ticket::where('delivery_status', 'failed')
+        $tickets = Ticket::where('whatsapp_sent', false)
             ->whereHas('booking', fn ($q) => $q->where('status', 'approved'))
             ->get(['id', 'phone', 'booking_id']);
 
@@ -533,7 +535,7 @@ class BookingController extends Controller
 
         return back()->with('status', $queued > 0
             ? "✅ تم جدولة إعادة إرسال {$queued} رسالة تذكرة لعدد {$bookingsCount} حجز"
-            : 'لا توجد تذاكر فاشلة لإعادة إرسالها');
+            : 'لا توجد تذاكر غير مستلمة لإعادة إرسالها');
     }
 
     public function delete($id)

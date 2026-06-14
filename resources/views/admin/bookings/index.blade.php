@@ -32,11 +32,12 @@
     $ticketsSent     = (int) $bkApprovedCol->sum('tickets_sent_count');
     $ticketsFailed   = (int) $bkApprovedCol->sum('tickets_failed_count');
     $ticketsPending  = max(0, $bkTickets - $ticketsSent - $ticketsFailed);
-    // Approved bookings with at least one FAILED ticket delivery — the exact
-    // target set for the bulk resend action (delivery_status = 'failed' only;
-    // never-tapped 'pending' tickets are deliberately excluded).
-    $failedBookings = $bkApprovedCol
-        ->filter(fn ($b) => (int) $b->tickets_failed_count > 0)
+    // Approved bookings with at least one not-yet-received ticket
+    // (whatsapp_sent = false) — the target set for the bulk resend action.
+    // Covers both failed AND pending/never-sent tickets; only fully-received
+    // bookings are excluded.
+    $undeliveredBookings = $bkApprovedCol
+        ->filter(fn ($b) => (int) $b->tickets_sent_count < (int) $b->tickets_count)
         ->count();
 @endphp
 
@@ -123,22 +124,23 @@
         </div>
     </div>
 
-    {{-- ===================== BULK: RESEND FAILED ===================== --}}
-    {{-- Prominent action above the table. Targets ONLY bookings with at least
-         one FAILED ticket delivery (delivery_status = 'failed'); never-tapped
-         'pending' tickets are excluded. Confirms first, shows the number of
-         affected bookings, then dispatches one approved-template
-         (ticket_clean_final) per unique phone through the queue. Only renders
-         when there is at least one failed delivery. --}}
-    @if($failedBookings > 0)
+    {{-- ===================== BULK: RESEND UNDELIVERED ===================== --}}
+    {{-- Prominent action above the table. Targets every booking with at least
+         one not-yet-received ticket (whatsapp_sent = false) — both failed AND
+         pending/never-sent (e.g. customers from before the WhatsApp
+         sender-number change). Confirms first, shows the number of affected
+         bookings, then dispatches one approved-template (ticket_clean_final)
+         per unique phone through the queue. Only renders when there is
+         something to resend. --}}
+    @if($undeliveredBookings > 0)
         <div class="prism-fade-up">
             <form action="{{ route('admin.bookings.resend-undelivered') }}" method="POST"
-                  data-pt-confirm='{"tone":"warn","title":"إعادة إرسال التذاكر غير المستلمة؟","body":"يوجد {{ $failedBookings }} حجز به تذاكر فشل إرسالها. سيتم إرسال قالب الواتساب (ticket_clean_final) لإعادة الإرسال عبر الطابور.","okLabel":"إعادة الإرسال","cancelLabel":"إلغاء","okVariant":"emerald","i18nKeys":{"title":"adm_bk_resend_undelivered_title","okLabel":"adm_bk_resend_undelivered_ok","cancelLabel":"common_cancel"}}'>
+                  data-pt-confirm='{"tone":"warn","title":"إعادة إرسال التذاكر غير المستلمة؟","body":"يوجد {{ $undeliveredBookings }} حجز لم تُستلم تذاكره بالكامل. سيتم إرسال قالب الواتساب (ticket_clean_final) لإعادة الإرسال عبر الطابور.","okLabel":"إعادة الإرسال","cancelLabel":"إلغاء","okVariant":"emerald","i18nKeys":{"title":"adm_bk_resend_undelivered_title","okLabel":"adm_bk_resend_undelivered_ok","cancelLabel":"common_cancel"}}'>
                 @csrf
                 <button type="submit" class="prism-btn-cyan text-xs inline-flex items-center gap-2">
                     <span aria-hidden="true">📩</span>
                     <span data-i18n="adm_bk_resend_undelivered_btn">إعادة إرسال جميع التذاكر غير المستلمة</span>
-                    <span class="font-mono opacity-80" dir="ltr">({{ $failedBookings }})</span>
+                    <span class="font-mono opacity-80" dir="ltr">({{ $undeliveredBookings }})</span>
                 </button>
             </form>
         </div>
