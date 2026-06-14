@@ -63,6 +63,47 @@ class Booking extends Model
             && (float) $this->discount_amount > 0;
     }
 
+    /**
+     * Aggregate WhatsApp delivery status for the whole booking, collapsed to
+     * the three states the admin UI cares about: pending | sent | failed.
+     *
+     *   sent    → every ticket has been delivered
+     *   failed  → not all delivered AND at least one ticket failed
+     *   pending → anything else (not approved, nothing to send, or still
+     *             in-flight / never-tapped)
+     *
+     * Works off withCount() aliases when present (index list — no ticket rows
+     * hydrated) and falls back to the loaded `tickets` relation otherwise
+     * (details page). Read-only / computed: no column, no migration, so it is
+     * fully backward compatible with existing bookings and ticket records.
+     */
+    public function getWhatsappDeliveryStatusAttribute(): string
+    {
+        if ($this->status !== 'approved') {
+            return 'pending';
+        }
+
+        $total = $this->tickets_count ?? $this->tickets->count();
+        if ((int) $total === 0) {
+            return 'pending';
+        }
+
+        $sent = $this->tickets_sent_count
+            ?? $this->tickets->where('whatsapp_sent', true)->count();
+
+        if ((int) $sent >= (int) $total) {
+            return 'sent';
+        }
+
+        $failed = $this->tickets_failed_count
+            ?? $this->tickets
+                ->where('whatsapp_sent', false)
+                ->where('delivery_status', 'failed')
+                ->count();
+
+        return (int) $failed > 0 ? 'failed' : 'pending';
+    }
+
     public function showTime()
     {
         return $this->belongsTo(ShowTime::class);

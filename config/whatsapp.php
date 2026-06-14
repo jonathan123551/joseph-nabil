@@ -4,6 +4,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Approved-ticket message template
+    |--------------------------------------------------------------------------
+    |
+    | Name (and language) of the Meta-approved WhatsApp message template used
+    | to deliver tickets — sent on booking approval and on every resend path
+    | (single + bulk). Centralised here so the template can be renamed in one
+    | place instead of being hardcoded across the controller / jobs / service.
+    |
+    | A template (not a free-form image message) is used deliberately: it is
+    | the only thing Meta lets us send OUTSIDE the 24-hour customer-service
+    | window, so a customer can still receive their ticket days or weeks after
+    | booking. The customer's tap on the template button then opens a fresh
+    | 24h window in which the QR image is delivered by the webhook.
+    |
+    */
+    'ticket_template' => env('WHATSAPP_TICKET_TEMPLATE', 'ticket_clean_final'),
+    'ticket_template_lang' => env('WHATSAPP_TICKET_TEMPLATE_LANG', 'ar_EG'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Outbound image-send pacing
     |--------------------------------------------------------------------------
     |

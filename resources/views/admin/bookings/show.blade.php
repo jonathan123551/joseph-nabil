@@ -53,6 +53,22 @@
                 <span class="prism-eyebrow">{{ $booking->tickets->count() }} <span data-i18n="adm_bk_tickets_word">TICKETS</span></span>
             </div>
 
+            {{-- Whole-booking resend (approved only). Sends the approved
+                 WhatsApp template (ticket_clean_final) to every phone on the
+                 booking, so it works even after the 24h window has closed.
+                 Does NOT regenerate tickets or QR codes — re-sends existing
+                 ones. --}}
+            @if($booking->status === 'approved')
+                <form action="{{ route('admin.bookings.resend', $booking) }}" method="POST"
+                      data-pt-confirm='{"tone":"warn","title":"إعادة إرسال التذكرة؟","body":"سيتم إرسال قالب واتساب (ticket_clean_final) لكل رقم في هذا الحجز لإعادة تسليم التذاكر الحالية — بدون إنشاء تذاكر جديدة.","okLabel":"إعادة الإرسال","cancelLabel":"إلغاء","okVariant":"emerald","i18nKeys":{"title":"adm_bk_resend_booking_title","okLabel":"adm_bk_resend_undelivered_ok","cancelLabel":"common_cancel"}}'>
+                    @csrf
+                    <button type="submit" class="prism-btn-cyan w-full text-xs inline-flex items-center justify-center gap-2 mt-1">
+                        <span aria-hidden="true">📩</span>
+                        <span data-i18n="adm_bk_resend_booking_btn">إعادة إرسال التذكرة</span>
+                    </button>
+                </form>
+            @endif
+
             <div class="space-y-3 max-h-[500px] overflow-auto pr-1 mt-2">
 
                 @foreach($booking->tickets as $ticket)
@@ -164,6 +180,32 @@
                     <span class="prism-data-key" data-i18n="adm_bk_count">عدد التذاكر</span>
                     <span class="prism-data-val">{{ $booking->tickets_count }}</span>
                 </div>
+
+                @if($booking->showTime)
+                    @php
+                        // Event date + time (not just the date). Time is parsed
+                        // defensively — the column can be '19:00' or '19:00:00'.
+                        $stDate = $booking->showTime->date
+                            ? $booking->showTime->date->format('d/m/Y')
+                            : '';
+                        $stTime = '';
+                        try {
+                            $stTime = $booking->showTime->time
+                                ? \Carbon\Carbon::parse($booking->showTime->time)->format('g:i A')
+                                : '';
+                        } catch (\Throwable $e) { $stTime = (string) $booking->showTime->time; }
+                    @endphp
+                    <div class="prism-data-row">
+                        <span class="prism-data-key" data-i18n="adm_bk_show">العرض</span>
+                        <span class="prism-data-val">{{ $booking->showTime->show->title ?? '-' }}</span>
+                    </div>
+                    <div class="prism-data-row">
+                        <span class="prism-data-key" data-i18n="adm_bk_showtime">موعد العرض</span>
+                        <span class="prism-data-val text-sm" dir="ltr">
+                            {{ trim($stDate.' • '.$stTime, ' •') }}
+                        </span>
+                    </div>
+                @endif
 
                 @if($booking->hasDiscount())
                     @php
