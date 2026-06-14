@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\GenerateTicketImageJob;
-use App\Jobs\SendWhatsAppTicketImageJob;
 use App\Jobs\SendWhatsAppTicketTemplateJob;
 use App\Models\Booking;
 use App\Models\Theater;
@@ -37,6 +36,13 @@ class BookingController extends Controller
             ->withCount([
                 'tickets',
                 'tickets as tickets_sent_count' => fn ($q) => $q->where('whatsapp_sent', true),
+                // Undelivered tickets whose last send attempt failed — drives
+                // the "failed" delivery badge, the failed filter, and the
+                // dashboard metric. (pending/in-flight tickets are neither
+                // sent nor failed.)
+                'tickets as tickets_failed_count' => fn ($q) => $q
+                    ->where('whatsapp_sent', false)
+                    ->where('delivery_status', 'failed'),
             ])
             ->latest()
             ->get();
@@ -119,9 +125,9 @@ class BookingController extends Controller
                 'to' => $phone,
                 'type' => 'template',
                 'template' => [
-                    'name' => 'ticket',
+                    'name' => config('whatsapp.ticket_template'),
                     'language' => [
-                        'code' => 'ar_EG',
+                        'code' => config('whatsapp.ticket_template_lang'),
                     ],
                     'components' => [], // 🔥 مهم جداً
                 ],
@@ -406,8 +412,52 @@ class BookingController extends Controller
     }
 
     /* =======================
- | RESEND TICKET
- ======================= */
+     | TEMPLATE-BASED RESEND (shared)
+     |
+     | Re-deliver tickets via the approved WhatsApp TEMPLATE
+     | (config('whatsapp.ticket_template') === 'ticket_clean_final').
+     |
+     | A template — NOT a free-form image — is used on EVERY resend path so
+     | it works OUTSIDE Meta's 24-hour customer-service window. A customer can
+     | request a resend days or weeks after booking; a direct image message
+     | would be rejected with error 131047 once that window closes, but an
+     | approved template is always deliverable. The customer's tap on the
+     | template button reopens the 24h window; WhatsAppWebhookController then
+     | drains every still-undelivered ticket for that phone as a QR image.
+     |
+     | The targeted tickets are reset to 'pending' so the tap re-delivers
+     | them. Nothing here regenerates tickets, QR codes, or images — it only
+     | re-sends what already exists. The image job's atomic claim still
+     | de-dupes against any concurrent tap, so no QR is ever sent twice.
+     |
+     | @return int number of unique phone numbers a template was queued for
+     ======================= */
+    private function queueTemplateResend(\Illuminate\Support\Collection $tickets): int
+    {
+        if ($tickets->isEmpty()) {
+            return 0;
+        }
+
+        Ticket::whereIn('id', $tickets->pluck('id'))
+            ->update(['whatsapp_sent' => false, 'delivery_status' => 'pending']);
+
+        $phones = $tickets
+            ->pluck('phone')
+            ->map(fn ($phone) => preg_replace('/[^0-9]/', '', (string) $phone))
+            ->filter()
+            ->unique()
+            ->values();
+
+        foreach ($phones as $phone) {
+            SendWhatsAppTicketTemplateJob::dispatch($phone)->onQueue('high');
+        }
+
+        return $phones->count();
+    }
+
+    /* =======================
+     | RESEND TICKET (single ticket)
+     ======================= */
     public function resendTicket(Request $request, $id)
     {
         $ticket = Ticket::findOrFail($id);
@@ -420,17 +470,68 @@ class BookingController extends Controller
             return back()->with('status', '❌ التذكرة لم يتم إنشاؤها بعد');
         }
 
-        // Admin force-resend: reopen the ticket for delivery, then enqueue.
-        // The job's atomic claim still guards against this colliding with a
-        // concurrent webhook tap, so the customer never gets a duplicate.
-        $ticket->update(['whatsapp_sent' => false, 'delivery_status' => 'pending']);
-        SendWhatsAppTicketImageJob::dispatch($ticket->id)->onQueue('high');
+        // Resend the approved template to this ticket's phone (24h-window
+        // safe). The customer's tap then re-delivers this ticket's QR image.
+        $this->queueTemplateResend(collect([$ticket]));
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json(['ok' => true], 200);
         }
 
         return back()->with('status', '✅ تم إعادة إرسال التذكرة');
+    }
+
+    /* =======================
+     | RESEND TICKET (whole booking)
+     |
+     | The admin "إعادة إرسال التذكرة" action on an approved booking. Sends
+     | the approved template to every unique phone on the booking so all of
+     | its tickets are re-delivered — even if the original booking is weeks
+     | old and the 24h window is long closed.
+     ======================= */
+    public function resendBookingTemplate(Request $request, Booking $booking)
+    {
+        if ($booking->status !== 'approved') {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['ok' => false, 'reason' => 'not_approved'], 200);
+            }
+
+            return back()->with('status', '❌ إعادة الإرسال متاحة للحجوزات المعتمدة فقط');
+        }
+
+        $booking->load('tickets');
+        $queued = $this->queueTemplateResend($booking->tickets);
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json(['ok' => $queued > 0, 'queued' => $queued], 200);
+        }
+
+        return back()->with('status', $queued > 0
+            ? '✅ تم إعادة إرسال التذكرة على واتساب'
+            : '❌ لا توجد تذاكر لإعادة إرسالها');
+    }
+
+    /* =======================
+     | BULK RESEND — ALL UNDELIVERED TICKETS
+     |
+     | Resends the approved template to every customer whose ticket delivery
+     | has not succeeded yet, across all approved bookings. Covers both
+     | never-tapped ('pending') and 'failed' tickets. One template per unique
+     | phone; everything goes through the queue. Pending/rejected bookings
+     | have no QR built, so they are excluded.
+     ======================= */
+    public function resendAllUndelivered(Request $request)
+    {
+        $tickets = Ticket::where('whatsapp_sent', false)
+            ->whereHas('booking', fn ($q) => $q->where('status', 'approved'))
+            ->get(['id', 'phone', 'booking_id']);
+
+        $bookingsCount = $tickets->pluck('booking_id')->unique()->count();
+        $queued = $this->queueTemplateResend($tickets);
+
+        return back()->with('status', $queued > 0
+            ? "✅ تم جدولة إعادة إرسال {$queued} رسالة تذكرة لعدد {$bookingsCount} حجز"
+            : 'لا توجد تذاكر غير مستلمة لإعادة إرسالها');
     }
 
     public function delete($id)
@@ -511,16 +612,12 @@ class BookingController extends Controller
                 ->with('ticket_lookup_cooldown', $secondsLeft);
         }
 
-        // Customer-initiated resend: reopen every ticket on the booking and
-        // enqueue a send job per ticket. The job's atomic claim de-duplicates
-        // against any concurrent webhook tap / admin resend, and confirms
-        // delivery on the Meta ack (not just on dispatch).
-        $queued = 0;
-        foreach ($booking->tickets as $ticket) {
-            $ticket->update(['whatsapp_sent' => false, 'delivery_status' => 'pending']);
-            SendWhatsAppTicketImageJob::dispatch($ticket->id)->onQueue('high');
-            $queued++;
-        }
+        // Customer-initiated resend: re-send the approved template to the
+        // phone on file. A template (not a direct image) is used so the resend
+        // works even when the original booking is weeks old and the 24h
+        // customer-service window is closed — the customer's tap reopens the
+        // window and the webhook then redelivers every undelivered QR.
+        $queued = $this->queueTemplateResend($booking->tickets);
 
         // 60-second cooldown — value stored is the unix timestamp at which
         // the cooldown expires, so the UI can show a precise countdown.

@@ -38,8 +38,8 @@ class TicketDeliveryService
                 'to' => $phone,
                 'type' => 'template',
                 'template' => [
-                    'name' => 'ticket',
-                    'language' => ['code' => 'ar_EG'],
+                    'name' => config('whatsapp.ticket_template'),
+                    'language' => ['code' => config('whatsapp.ticket_template_lang')],
                     'components' => [],
                 ],
             ]

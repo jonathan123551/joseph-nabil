@@ -174,8 +174,16 @@ Route::middleware('admin')
         // Bookings
         Route::prefix('bookings')->name('bookings.')->group(function () {
             Route::get('/', [AdminBookingController::class, 'index'])->name('index');
+            // Bulk: resend the approved template to every undelivered ticket
+            // across all approved bookings. Defined before /{booking} so the
+            // literal segment isn't captured as a booking id.
+            Route::post('/resend-undelivered', [AdminBookingController::class, 'resendAllUndelivered'])
+                ->name('resend-undelivered');
             Route::post('/{booking}/approve', [AdminBookingController::class, 'approve'])->name('approve');
             Route::post('/{booking}/reject', [AdminBookingController::class, 'reject'])->name('reject');
+            // Whole-booking resend (admin "إعادة إرسال التذكرة") — template-based.
+            Route::post('/{booking}/resend', [AdminBookingController::class, 'resendBookingTemplate'])
+                ->name('resend');
             Route::get('/{booking}', [AdminBookingController::class, 'show'])->name('show');
         });
 
