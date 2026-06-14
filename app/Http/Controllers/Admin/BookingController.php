@@ -512,17 +512,19 @@ class BookingController extends Controller
     }
 
     /* =======================
-     | BULK RESEND — ALL UNDELIVERED TICKETS
+     | BULK RESEND — FAILED DELIVERIES ONLY
      |
-     | Resends the approved template to every customer whose ticket delivery
-     | has not succeeded yet, across all approved bookings. Covers both
-     | never-tapped ('pending') and 'failed' tickets. One template per unique
-     | phone; everything goes through the queue. Pending/rejected bookings
-     | have no QR built, so they are excluded.
+     | Resends the approved template ONLY for tickets whose last delivery
+     | attempt FAILED (delivery_status = 'failed'), across all approved
+     | bookings. Tickets that are merely 'pending' (e.g. the customer never
+     | tapped the template button yet) are intentionally NOT targeted — this
+     | action is for recovering genuine delivery failures, not for nagging
+     | customers who simply haven't opened WhatsApp. One template per unique
+     | phone; everything goes through the queue.
      ======================= */
     public function resendAllUndelivered(Request $request)
     {
-        $tickets = Ticket::where('whatsapp_sent', false)
+        $tickets = Ticket::where('delivery_status', 'failed')
             ->whereHas('booking', fn ($q) => $q->where('status', 'approved'))
             ->get(['id', 'phone', 'booking_id']);
 
@@ -531,7 +533,7 @@ class BookingController extends Controller
 
         return back()->with('status', $queued > 0
             ? "✅ تم جدولة إعادة إرسال {$queued} رسالة تذكرة لعدد {$bookingsCount} حجز"
-            : 'لا توجد تذاكر غير مستلمة لإعادة إرسالها');
+            : 'لا توجد تذاكر فاشلة لإعادة إرسالها');
     }
 
     public function delete($id)
