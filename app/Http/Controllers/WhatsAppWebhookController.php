@@ -72,6 +72,7 @@ class WhatsAppWebhookController extends Controller
                     ]);
                 } elseif ($status === 'read') {
                     $ticket->update([
+                        'whatsapp_sent' => true,
                         'delivery_status' => 'read',
                     ]);
                 }
