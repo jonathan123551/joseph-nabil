@@ -15,12 +15,12 @@ use Tests\TestCase;
  */
 class WhatsAppTicketTemplateTest extends TestCase
 {
-    public function test_ticket_template_config_defaults_to_clean_final(): void
+    public function test_ticket_template_config_defaults_to_ticket(): void
     {
-        $this->assertSame('ticket_clean_final', config('whatsapp.ticket_template'));
+        $this->assertSame('ticket', config('whatsapp.ticket_template'));
     }
 
-    public function test_send_template_posts_the_ticket_clean_final_template(): void
+    public function test_send_template_posts_the_ticket_template(): void
     {
         Http::fake([
             '*' => Http::response(['messages' => [['id' => 'wamid.test']]], 200),
@@ -35,7 +35,7 @@ class WhatsAppTicketTemplateTest extends TestCase
                 // It MUST be a template send (works outside Meta's 24h window),
                 // never a free-form image/text message.
                 && ($body['type'] ?? null) === 'template'
-                && ($body['template']['name'] ?? null) === 'ticket_clean_final'
+                && ($body['template']['name'] ?? null) === 'ticket'
                 && ($body['template']['name'] ?? null) === config('whatsapp.ticket_template');
         });
     }
