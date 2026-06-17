@@ -54,13 +54,13 @@
             </div>
 
             {{-- Whole-booking resend (approved only). Sends the approved
-                 WhatsApp template (ticket_clean_final) to every phone on the
+                 WhatsApp template (ticket) to every phone on the
                  booking, so it works even after the 24h window has closed.
                  Does NOT regenerate tickets or QR codes — re-sends existing
                  ones. --}}
             @if($booking->status === 'approved')
                 <form action="{{ route('admin.bookings.resend', $booking) }}" method="POST"
-                      data-pt-confirm='{"tone":"warn","title":"إعادة إرسال التذكرة؟","body":"سيتم إرسال قالب واتساب (ticket_clean_final) لكل رقم في هذا الحجز لإعادة تسليم التذاكر الحالية — بدون إنشاء تذاكر جديدة.","okLabel":"إعادة الإرسال","cancelLabel":"إلغاء","okVariant":"emerald","i18nKeys":{"title":"adm_bk_resend_booking_title","okLabel":"adm_bk_resend_undelivered_ok","cancelLabel":"common_cancel"}}'>
+                      data-pt-confirm='{"tone":"warn","title":"إعادة إرسال التذكرة؟","body":"سيتم إرسال قالب واتساب (ticket) لكل رقم في هذا الحجز لإعادة تسليم التذاكر الحالية — بدون إنشاء تذاكر جديدة.","okLabel":"إعادة الإرسال","cancelLabel":"إلغاء","okVariant":"emerald","i18nKeys":{"title":"adm_bk_resend_booking_title","okLabel":"adm_bk_resend_undelivered_ok","cancelLabel":"common_cancel"}}'>
                     @csrf
                     <button type="submit" class="prism-btn-cyan w-full text-xs inline-flex items-center justify-center gap-2 mt-1">
                         <span aria-hidden="true">📩</span>

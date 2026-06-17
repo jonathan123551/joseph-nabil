@@ -130,13 +130,13 @@
          one not-yet-received ticket (whatsapp_sent = false) — both failed AND
          pending/never-sent (e.g. customers from before the WhatsApp
          sender-number change). Confirms first, shows the number of affected
-         bookings, then dispatches one approved-template (ticket_clean_final)
+         bookings, then dispatches one approved-template (ticket)
          per unique phone through the queue. Only renders when there is
          something to resend. --}}
     @if($undeliveredBookings > 0)
         <div class="prism-fade-up">
             <form action="{{ route('admin.bookings.resend-undelivered') }}" method="POST"
-                  data-pt-confirm='{"tone":"warn","title":"إعادة إرسال التذاكر غير المستلمة؟","body":"يوجد {{ $undeliveredBookings }} حجز لم تُستلم تذاكره بالكامل. سيتم إرسال قالب الواتساب (ticket_clean_final) لإعادة الإرسال عبر الطابور.","okLabel":"إعادة الإرسال","cancelLabel":"إلغاء","okVariant":"emerald","i18nKeys":{"title":"adm_bk_resend_undelivered_title","okLabel":"adm_bk_resend_undelivered_ok","cancelLabel":"common_cancel"}}'>
+                  data-pt-confirm='{"tone":"warn","title":"إعادة إرسال التذاكر غير المستلمة؟","body":"يوجد {{ $undeliveredBookings }} حجز لم تُستلم تذاكره بالكامل. سيتم إرسال قالب الواتساب (ticket) لإعادة الإرسال عبر الطابور.","okLabel":"إعادة الإرسال","cancelLabel":"إلغاء","okVariant":"emerald","i18nKeys":{"title":"adm_bk_resend_undelivered_title","okLabel":"adm_bk_resend_undelivered_ok","cancelLabel":"common_cancel"}}'>
                 @csrf
                 <button type="submit" class="prism-btn-cyan text-xs inline-flex items-center gap-2">
                     <span aria-hidden="true">📩</span>
