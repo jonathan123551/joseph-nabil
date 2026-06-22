@@ -39,6 +39,7 @@
     $undeliveredBookings = $bkApprovedCol
         ->filter(fn ($b) => (int) $b->tickets_sent_count < (int) $b->tickets_count)
         ->count();
+    $undeliveredTicketsCount = max(0, $bkTickets - $ticketsSent);
 @endphp
 
 <section class="space-y-5">
@@ -140,7 +141,7 @@
                 <button type="submit" class="prism-btn-cyan text-xs inline-flex items-center gap-2">
                     <span aria-hidden="true">📩</span>
                     <span data-i18n="adm_bk_resend_undelivered_btn">إعادة إرسال جميع التذاكر غير المستلمة</span>
-                    <span class="font-mono opacity-80" dir="ltr">({{ $undeliveredBookings }})</span>
+                    <span class="font-mono opacity-80" dir="ltr">({{ $undeliveredTicketsCount }})</span>
                 </button>
             </form>
         </div>
