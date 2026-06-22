@@ -7,7 +7,7 @@
 
 @section('content')
 
-@if ($isAnbaRuweis ?? false)
+@if ($usesSeatMap ?? false)
 {{-- =====================================================================
      STEP 1 — Section selection (Sala / Balcony)
      The user picks a section here, then is sent to the canvas seat picker
@@ -595,7 +595,7 @@
 {{-- ======================
 | SCRIPT (manual flow only — Anba Ruweis ships its own script in the partial)
 ====================== --}}
-@if(!($isAnbaRuweis ?? false))
+@if(!($usesSeatMap ?? false))
 @include('partials._bulk_discount_js', ['bulkDiscount' => $bulkDiscount])
 <script>
 
