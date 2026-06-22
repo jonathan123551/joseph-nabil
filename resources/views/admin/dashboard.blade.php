@@ -663,7 +663,7 @@
                         // different theater types, so each card decides
                         // independently whether to show the hall/balcony
                         // breakdown.
-                        $cardUsesSection = $time->show && $time->show->theater_type === ShowModel::THEATER_ANBA_RUWEIS;
+                        $cardUsesSection = $time->show && $time->show->usesSeatMap();
                         $cardSectionLabel = $cardUsesSection
                             ? ((int) ($time->show->hall_price ?? 0)) . ' / ' . ((int) ($time->show->balcony_price ?? 0))
                             : null;

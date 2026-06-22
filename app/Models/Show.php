@@ -6,40 +6,43 @@ use Illuminate\Database\Eloquent\Model;
 
 class Show extends Model
 {
-   protected $fillable = [
-    'title',
-    'description',
-    'poster_path',
-    'is_active',
-    'ticket_template_path',
-    'ticket_qr_x',
-    'ticket_qr_y',
-    'ticket_qr_size',
-    'poster_public_id',
-    'ticket_template_public_id',
-    'theater_type',
-    'balcony_price',
-    'hall_price',
-];
+    protected $fillable = [
+        'title',
+        'description',
+        'poster_path',
+        'is_active',
+        'ticket_template_path',
+        'ticket_qr_x',
+        'ticket_qr_y',
+        'ticket_qr_size',
+        'poster_public_id',
+        'ticket_template_public_id',
+        'theater_type',
+        'balcony_price',
+        'hall_price',
+    ];
 
-   public const THEATER_ANBA_RUWEIS = 'anba_ruweis';
-   public const THEATER_OTHER       = 'other';
+    public const THEATER_ANBA_RUWEIS = 'anba_ruweis';
+    public const THEATER_AZBET_EL_NAKHL = 'azbet_el_nakhl';
 
-   public const THEATER_TYPES = [
-       self::THEATER_ANBA_RUWEIS => 'مسرح الأنبا رويس',
-       self::THEATER_OTHER       => 'Other',
-   ];
+    public const THEATER_OTHER = 'other';
 
-   /**
-    * Theater types whose physical capacity is defined by a real seat map.
-    * Add future seatmap-backed theaters here so the auto-capacity logic
-    * (admin form lock, automatic total_tickets sync, etc.) picks them up
-    * without further code changes.
-    */
-   public const SEAT_MAP_THEATERS = [
-       self::THEATER_ANBA_RUWEIS,
-   ];
+    public const THEATER_TYPES = [
+        self::THEATER_ANBA_RUWEIS => 'مسرح الأنبا رويس',
+        self::THEATER_AZBET_EL_NAKHL => 'مسرح عزبة النخل',
+        self::THEATER_OTHER => 'Other',
+    ];
 
+    /**
+     * Theater types whose physical capacity is defined by a real seat map.
+     * Add future seatmap-backed theaters here so the auto-capacity logic
+     * (admin form lock, automatic total_tickets sync, etc.) picks them up
+     * without further code changes.
+     */
+    public const SEAT_MAP_THEATERS = [
+        self::THEATER_ANBA_RUWEIS,
+        self::THEATER_AZBET_EL_NAKHL,
+    ];
 
     public function showTimes()
     {
@@ -57,15 +60,23 @@ class Show extends Model
     }
 
     /**
-     * Resolve the Theater row for this show, if any. Currently only
-     * Anba Ruweis maps to a stored theater; future seatmap theaters can
-     * be wired in here by adding cases.
+     * True when this show uses section-based pricing (hall/balcony).
+     * Currently all seatmap theaters use section pricing.
+     */
+    public function usesSectionPricing(): bool
+    {
+        return $this->usesSeatMap();
+    }
+
+    /**
+     * Resolve the Theater row for this show, if any.
      */
     public function theater(): ?Theater
     {
         return match ($this->theater_type) {
             self::THEATER_ANBA_RUWEIS => Theater::anbaRuweis(),
-            default                   => null,
+            self::THEATER_AZBET_EL_NAKHL => Theater::azbetElNakhl(),
+            default => null,
         };
     }
 
@@ -80,7 +91,7 @@ class Show extends Model
      */
     public function seatMapCapacity(): ?array
     {
-        if (!$this->usesSeatMap()) {
+        if (! $this->usesSeatMap()) {
             return null;
         }
 
@@ -89,7 +100,7 @@ class Show extends Model
         }
 
         $theater = $this->theater();
-        if (!$theater) {
+        if (! $theater) {
             return $this->seatMapCapacityCache = null;
         }
 
@@ -99,13 +110,13 @@ class Show extends Model
             ->pluck('c', 'section')
             ->all();
 
-        $hall    = (int) ($counts[Theater::SECTION_HALL] ?? 0);
+        $hall = (int) ($counts[Theater::SECTION_HALL] ?? 0);
         $balcony = (int) ($counts[Theater::SECTION_BALCONY] ?? 0);
 
         return $this->seatMapCapacityCache = [
-            'hall'    => $hall,
+            'hall' => $hall,
             'balcony' => $balcony,
-            'total'   => $hall + $balcony,
+            'total' => $hall + $balcony,
         ];
     }
 

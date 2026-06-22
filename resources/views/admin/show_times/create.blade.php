@@ -8,7 +8,7 @@
     // (per section: hall / balcony) rather than per-showtime. When that
     // applies, the standalone showtime ticket_price input is hidden — its
     // value is irrelevant to the booking flow and only causes confusion.
-    $usesSectionPricing = $show->theater_type === Show::THEATER_ANBA_RUWEIS;
+    $usesSectionPricing = $show->usesSeatMap();
     // Seatmap-backed shows derive total capacity from the actual seat
     // table — admin no longer types a number. Manual ("Other") shows keep
     // the existing free-form input.

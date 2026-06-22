@@ -4,7 +4,7 @@
 
 @php
     use App\Models\Show as ShowModel;
-    $usesSectionPricing = $show->theater_type === ShowModel::THEATER_ANBA_RUWEIS;
+    $usesSectionPricing = $show->usesSeatMap();
     $sectionPriceLabel  = $usesSectionPricing
         ? ((int) ($show->hall_price ?? 0)) . ' / ' . ((int) ($show->balcony_price ?? 0)) . ' ج'
         : null;
@@ -155,7 +155,7 @@
 
                             <td class="px-3 py-3 text-center align-middle">
                                 <div class="flex justify-center items-center gap-2 flex-wrap">
-                                    @if($show->theater_type === \App\Models\Show::THEATER_ANBA_RUWEIS)
+                                    @if($show->usesSeatMap())
                                         <a href="{{ route('admin.show-times.seats.index', $time) }}"
                                            class="pt-action-pill pt-action-pill-gold"
                                            data-i18n="adm_seats">
@@ -286,7 +286,7 @@
                     </form>
 
                     <div class="flex gap-2 flex-wrap">
-                        @if($show->theater_type === \App\Models\Show::THEATER_ANBA_RUWEIS)
+                        @if($show->usesSeatMap())
                             <a href="{{ route('admin.show-times.seats.index', $time) }}"
                                class="pt-action-pill pt-action-pill-gold flex-1"
                                data-i18n="adm_seats">

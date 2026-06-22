@@ -65,9 +65,9 @@ class BookingController extends Controller
             abort(404);
         }
 
-        // Seat picker only exists for Anba Ruweis. Anything else falls back
+        // Seat picker only exists for SeatMap theaters. Anything else falls back
         // to step 1 (section picker / single-page manual form).
-        if (! $base['isAnbaRuweis']) {
+        if (! $base['usesSeatMap']) {
             return redirect()->route('bookings.create', $showTime);
         }
 
@@ -76,7 +76,7 @@ class BookingController extends Controller
             $section = Theater::SECTION_HALL;
         }
 
-        $payload = $base + $this->anbaSeatPayload($showTime) + ['section' => $section];
+        $payload = $base + $this->seatPickerPayload($showTime) + ['section' => $section];
 
         return view('bookings.seats', $payload);
     }
@@ -88,7 +88,7 @@ class BookingController extends Controller
             abort(404);
         }
 
-        if (! $base['isAnbaRuweis']) {
+        if (! $base['usesSeatMap']) {
             return redirect()->route('bookings.create', $showTime);
         }
 
@@ -117,14 +117,14 @@ class BookingController extends Controller
         }
 
         $showTime->loadMissing('show');
-        $isAnbaRuweis = $showTime->show && $showTime->show->theater_type === Show::THEATER_ANBA_RUWEIS;
+        $usesSeatMap = $showTime->show && $showTime->show->usesSeatMap();
 
         return [
             'showTime' => $showTime,
             'transferWallet' => Setting::get('transfer_wallet', ''),
             'transferInsta' => Setting::get('transfer_insta', ''),
             'remaining' => $remaining,
-            'isAnbaRuweis' => $isAnbaRuweis,
+            'usesSeatMap' => $usesSeatMap,
             'balconyPrice' => (int) ($showTime->show->balcony_price ?? 0),
             'hallPrice' => (int) ($showTime->show->hall_price ?? 0),
             // Bulk-discount offer config (mirrored to JS for the
@@ -137,9 +137,9 @@ class BookingController extends Controller
     /**
      * Heavy seat-grid payload — only loaded for the seat-picker page.
      */
-    private function anbaSeatPayload(ShowTime $showTime): array
+    private function seatPickerPayload(ShowTime $showTime): array
     {
-        $theater = Theater::anbaRuweis();
+        $theater = $showTime->show->theater();
         $seats = $theater
             ? $theater->seats()->orderBy('row_letter')->orderBy('group_side')->orderBy('display_order')->get()
             : collect();
@@ -201,8 +201,9 @@ class BookingController extends Controller
         if (! Cache::add($lockKey, true, 20)) {
             Log::warning('BOOKING_CACHE_LOCK_REJECTED', [
                 'request_id' => $requestId,
-                'lock_key' => $lockKey
+                'lock_key' => $lockKey,
             ]);
+
             return back()->withErrors([
                 'general' => '⏳ الطلب قيد المعالجة بالفعل',
             ])->withInput();
@@ -210,9 +211,9 @@ class BookingController extends Controller
 
         try {
             $showTime->loadMissing('show');
-            $isAnbaRuweis = $showTime->show && $showTime->show->theater_type === Show::THEATER_ANBA_RUWEIS;
+            $usesSeatMap = $showTime->show && $showTime->show->usesSeatMap();
 
-            return $isAnbaRuweis
+            return $usesSeatMap
                 ? $this->storeSeatBased($request, $showTime)
                 : $this->storeManual($request, $showTime);
         } finally {
@@ -238,7 +239,7 @@ class BookingController extends Controller
         } catch (\Illuminate\Validation\ValidationException $e) {
             Log::warning('BOOKING_VALIDATION_FAILED', [
                 'request_id' => $request->request_id,
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ]);
             throw $e;
         }
@@ -258,8 +259,9 @@ class BookingController extends Controller
                 'request_id' => $request->request_id,
                 'reason' => 'requested more than remaining',
                 'requested' => $ticketsCount,
-                'remaining' => $remaining
+                'remaining' => $remaining,
             ]);
+
             return back()->withErrors([
                 'general' => '❌ المتاح فقط: '.$remaining.' تذاكر',
             ])->withInput();
@@ -269,8 +271,9 @@ class BookingController extends Controller
         if ($remaining <= 0) {
             Log::warning('BOOKING_CAPACITY_REJECTED', [
                 'request_id' => $request->request_id,
-                'reason' => 'sold out'
+                'reason' => 'sold out',
             ]);
+
             return back()->withErrors([
                 'general' => '❌ لا توجد تذاكر متاحة',
             ])->withInput();
@@ -322,7 +325,7 @@ class BookingController extends Controller
         Log::info('BOOKING_DB_INSERT_SUCCESS', [
             'request_id' => $request->request_id,
             'booking_id' => $booking->id,
-            'reference_code' => $booking->reference_code
+            'reference_code' => $booking->reference_code,
         ]);
 
         return $this->redirectToThankyou($booking);
@@ -352,7 +355,7 @@ class BookingController extends Controller
         } catch (\Illuminate\Validation\ValidationException $e) {
             Log::warning('BOOKING_VALIDATION_FAILED', [
                 'request_id' => $request->request_id,
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ]);
             throw $e;
         }
@@ -363,16 +366,18 @@ class BookingController extends Controller
         if (count($request->names) !== count($seatIds)) {
             Log::warning('BOOKING_VALIDATION_FAILED', [
                 'request_id' => $request->request_id,
-                'reason' => 'names count mismatch'
+                'reason' => 'names count mismatch',
             ]);
+
             return back()->withErrors([
                 'general' => '❌ عدد الأسماء لا يطابق عدد المقاعد المختارة',
             ])->withInput();
         }
 
-        $theater = Theater::anbaRuweis();
+        $theater = $showTime->show->theater();
         if (! $theater) {
             Log::error('BOOKING_THEATER_NOT_FOUND', ['request_id' => $request->request_id]);
+
             return back()->withErrors(['general' => '❌ لم يتم إعداد المسرح بعد'])->withInput();
         }
 
@@ -384,6 +389,7 @@ class BookingController extends Controller
 
         if ($seats->count() !== count($seatIds)) {
             Log::warning('BOOKING_INVALID_SEATS_REJECTED', ['request_id' => $request->request_id]);
+
             return back()->withErrors([
                 'general' => '❌ مقاعد غير صحيحة',
             ])->withInput();
@@ -395,8 +401,9 @@ class BookingController extends Controller
         if (! empty($clashes)) {
             Log::warning('BOOKING_SEAT_CLASH_REJECTED', [
                 'request_id' => $request->request_id,
-                'clashes' => $clashes
+                'clashes' => $clashes,
             ]);
+
             return back()->withErrors([
                 'general' => '❌ بعض المقاعد المختارة غير متاحة، حاول مرة أخرى',
             ])->withInput();
@@ -409,8 +416,9 @@ class BookingController extends Controller
         if ($unitPrice <= 0) {
             Log::warning('BOOKING_VALIDATION_FAILED', [
                 'request_id' => $request->request_id,
-                'reason' => 'zero unit price'
+                'reason' => 'zero unit price',
             ]);
+
             return back()->withErrors([
                 'general' => '❌ لم يتم تحديد سعر التذكرة لهذا القسم',
             ])->withInput();
@@ -496,13 +504,14 @@ class BookingController extends Controller
             Log::info('BOOKING_DB_INSERT_SUCCESS', [
                 'request_id' => $request->request_id,
                 'booking_id' => $booking->id,
-                'reference_code' => $booking->reference_code
+                'reference_code' => $booking->reference_code,
             ]);
         } catch (\Illuminate\Database\QueryException $e) {
             Log::error('BOOKING_DB_RACE_CONDITION', [
                 'request_id' => $request->request_id,
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ]);
+
             // Race condition: another booking grabbed one of these seats first.
             return back()->withErrors([
                 'general' => '❌ بعض المقاعد المختارة تم حجزها للتو، حاول مرة أخرى',
@@ -597,7 +606,7 @@ class BookingController extends Controller
             Log::info('BOOKING_CLOUDINARY_SUCCESS', [
                 'request_id' => $requestId,
                 'duration_ms' => round((microtime(true) - $startTime) * 1000),
-                'uploaded_url' => $upload['secure_url'] ?? null
+                'uploaded_url' => $upload['secure_url'] ?? null,
             ]);
 
             return $upload;
@@ -605,7 +614,7 @@ class BookingController extends Controller
             Log::error('BOOKING_CLOUDINARY_FAILED', [
                 'request_id' => $requestId,
                 'duration_ms' => round((microtime(true) - $startTime) * 1000),
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ]);
             throw $e;
         }

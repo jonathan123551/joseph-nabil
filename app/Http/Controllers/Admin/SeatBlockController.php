@@ -24,11 +24,11 @@ class SeatBlockController extends Controller
         $showTime->loadMissing('show');
 
         abort_unless(
-            $showTime->show && $showTime->show->theater_type === Show::THEATER_ANBA_RUWEIS,
+            $showTime->show && $showTime->show->usesSeatMap(),
             404
         );
 
-        $theater = Theater::anbaRuweis();
+        $theater = $showTime->show->theater();
         abort_unless($theater, 404);
 
         $seats = $theater->seats()
@@ -53,7 +53,7 @@ class SeatBlockController extends Controller
         foreach ($seatsByRow as $section => $rows) {
             foreach ($rows as $row => $sides) {
                 foreach (['left', 'center', 'right'] as $side) {
-                    if (!isset($seatsByRow[$section][$row][$side])) {
+                    if (! isset($seatsByRow[$section][$row][$side])) {
                         $seatsByRow[$section][$row][$side] = [];
                     }
                 }
@@ -61,10 +61,10 @@ class SeatBlockController extends Controller
         }
 
         return view('admin.show_times.seats', [
-            'showTime'       => $showTime,
-            'theater'        => $theater,
-            'seatsByRow'     => $seatsByRow,
-            'bookedSeatIds'  => $bookedSeatIds,
+            'showTime' => $showTime,
+            'theater' => $theater,
+            'seatsByRow' => $seatsByRow,
+            'bookedSeatIds' => $bookedSeatIds,
             'blockedSeatIds' => $blockedSeatIds,
         ]);
     }
@@ -74,7 +74,7 @@ class SeatBlockController extends Controller
         $showTime->loadMissing('show');
 
         abort_unless(
-            $showTime->show && $showTime->show->theater_type === Show::THEATER_ANBA_RUWEIS,
+            $showTime->show && $showTime->show->usesSeatMap(),
             404
         );
 
@@ -97,15 +97,16 @@ class SeatBlockController extends Controller
 
         if ($existing) {
             $existing->delete();
-            return back()->with('status', '✅ تم تفعيل المقعد ' . $seat->row_letter . $seat->seat_number);
+
+            return back()->with('status', '✅ تم تفعيل المقعد '.$seat->row_letter.$seat->seat_number);
         }
 
         SeatBlock::create([
             'show_time_id' => $showTime->id,
-            'seat_id'      => $seat->id,
+            'seat_id' => $seat->id,
         ]);
 
-        return back()->with('status', '🚫 تم حجب المقعد ' . $seat->row_letter . $seat->seat_number);
+        return back()->with('status', '🚫 تم حجب المقعد '.$seat->row_letter.$seat->seat_number);
     }
 
     /**
@@ -123,21 +124,21 @@ class SeatBlockController extends Controller
         $showTime->loadMissing('show');
 
         abort_unless(
-            $showTime->show && $showTime->show->theater_type === Show::THEATER_ANBA_RUWEIS,
+            $showTime->show && $showTime->show->usesSeatMap(),
             404
         );
 
         $data = $request->validate([
-            'seat_ids'   => ['required', 'array', 'min:1', 'max:1000'],
+            'seat_ids' => ['required', 'array', 'min:1', 'max:1000'],
             'seat_ids.*' => ['integer', 'distinct'],
         ]);
 
         $requested = array_values(array_unique(array_map('intval', $data['seat_ids'])));
 
-        // Filter to seats that actually belong to the Anba-Ruweis theater.
+        // Filter to seats that actually belong to the specific theater.
         // (`shows` has no `theater_id` column — the theater is resolved by
         // `theater_type`, the same way BookingController does.)
-        $theater = Theater::anbaRuweis();
+        $theater = $showTime->show->theater();
         $validSeatIds = $theater
             ? Seat::query()
                 ->where('theater_id', $theater->id)
@@ -157,17 +158,17 @@ class SeatBlockController extends Controller
 
         $eligibleIds = array_values(array_diff($validSeatIds, $bookedIds));
 
-        $blocked   = [];
+        $blocked = [];
         $unblocked = [];
 
-        if (!empty($eligibleIds)) {
+        if (! empty($eligibleIds)) {
             DB::transaction(function () use ($showTime, $eligibleIds, &$blocked, &$unblocked) {
                 $existingIds = SeatBlock::where('show_time_id', $showTime->id)
                     ->whereIn('seat_id', $eligibleIds)
                     ->pluck('seat_id')
                     ->all();
 
-                if (!empty($existingIds)) {
+                if (! empty($existingIds)) {
                     SeatBlock::where('show_time_id', $showTime->id)
                         ->whereIn('seat_id', $existingIds)
                         ->delete();
@@ -175,13 +176,13 @@ class SeatBlockController extends Controller
                 }
 
                 $toBlock = array_values(array_diff($eligibleIds, $existingIds));
-                if (!empty($toBlock)) {
-                    $now  = now();
+                if (! empty($toBlock)) {
+                    $now = now();
                     $rows = array_map(fn ($id) => [
                         'show_time_id' => $showTime->id,
-                        'seat_id'      => (int) $id,
-                        'created_at'   => $now,
-                        'updated_at'   => $now,
+                        'seat_id' => (int) $id,
+                        'created_at' => $now,
+                        'updated_at' => $now,
                     ], $toBlock);
                     SeatBlock::insert($rows);
                     $blocked = $toBlock;
@@ -193,11 +194,11 @@ class SeatBlockController extends Controller
         $rejected = array_values(array_unique(array_merge($rejected, $bookedIds)));
 
         return response()->json([
-            'ok'           => true,
-            'blocked'      => array_map('intval', $blocked),
-            'unblocked'    => array_map('intval', $unblocked),
-            'rejected'     => array_map('intval', $rejected),
-            'blocked_set'  => $showTime->seatBlocks()->pluck('seat_id')->map(fn ($id) => (int) $id)->all(),
+            'ok' => true,
+            'blocked' => array_map('intval', $blocked),
+            'unblocked' => array_map('intval', $unblocked),
+            'rejected' => array_map('intval', $rejected),
+            'blocked_set' => $showTime->seatBlocks()->pluck('seat_id')->map(fn ($id) => (int) $id)->all(),
         ]);
     }
 }

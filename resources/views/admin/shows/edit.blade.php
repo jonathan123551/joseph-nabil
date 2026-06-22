@@ -88,8 +88,8 @@
                 @endforeach
             </div>
 
-            <div data-anba-ruweis-fields
-                 class="space-y-3 {{ old('theater_type', $show->theater_type) === \App\Models\Show::THEATER_ANBA_RUWEIS ? '' : 'hidden' }}">
+            <div id="anba_ruweis_fields"
+                 class="space-y-3 {{ in_array(old('theater_type', $show->theater_type), \App\Models\Show::SEAT_MAP_THEATERS, true) ? '' : 'hidden' }}">
                 <p class="pt-form-helper" data-i18n="adm_show_anba_helper_short">
                     الأنبا رويس بيستخدم تسعير لكل فئة (بلكون / صالة).
                 </p>
@@ -615,17 +615,20 @@ document.getElementById('ticketInput')?.addEventListener('change', function(e){
     {{-- تبديل ظهور أسعار البلكون/الصالة بناءً على نوع المسرح --}}
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const radios = document.querySelectorAll('[data-theater-type]');
-            const fields = document.querySelector('[data-anba-ruweis-fields]');
-            if (!fields || radios.length === 0) return;
-
             function sync() {
-                const checked = document.querySelector('[data-theater-type]:checked');
-                const isAnba = checked && checked.value === '{{ \App\Models\Show::THEATER_ANBA_RUWEIS }}';
-                fields.classList.toggle('hidden', !isAnba);
+                const checked = document.querySelector('input[name="theater_type"]:checked');
+                const seatMapTheaters = @json(\App\Models\Show::SEAT_MAP_THEATERS);
+                const isSeatMap = checked && seatMapTheaters.includes(checked.value);
+
+                const anbaFields = document.getElementById('anba_ruweis_fields');
+                if (anbaFields) {
+                    anbaFields.classList.toggle('hidden', !isSeatMap);
+                }
             }
 
-            radios.forEach(r => r.addEventListener('change', sync));
+            document.querySelectorAll('input[name="theater_type"]').forEach(radio => {
+                radio.addEventListener('change', sync);
+            });
             sync();
         });
     </script>
