@@ -87,8 +87,8 @@
                 </div>
 
                 {{-- Anba Ruweis: per-section ticket prices + auto-capacity preview --}}
-                <div data-anba-ruweis-fields
-                     class="space-y-3 {{ old('theater_type') === \App\Models\Show::THEATER_ANBA_RUWEIS ? '' : 'hidden' }}">
+                {{-- SEAT MAP THEATER FIELDS (Pricing per section) --}}
+                <div id="anba_ruweis_fields" class="space-y-3 {{ in_array(old('theater_type'), \App\Models\Show::SEAT_MAP_THEATERS, true) ? '' : 'hidden' }}">
                     <p class="pt-form-helper" data-i18n="adm_show_anba_helper">
                         الأنبا رويس بيستخدم تسعير لكل فئة (بلكون / صالة). هتظهر أسعار التذاكر تحت.
                     </p>
@@ -561,17 +561,20 @@
     {{-- Toggle balcony/hall fields based on theater type --}}
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const radios = document.querySelectorAll('[data-theater-type]');
-            const fields = document.querySelector('[data-anba-ruweis-fields]');
-            if (!fields || radios.length === 0) return;
-
             function sync() {
-                const checked = document.querySelector('[data-theater-type]:checked');
-                const isAnba = checked && checked.value === '{{ \App\Models\Show::THEATER_ANBA_RUWEIS }}';
-                fields.classList.toggle('hidden', !isAnba);
-            }
+                const checked = document.querySelector('input[name="theater_type"]:checked');
+                const seatMapTheaters = @json(\App\Models\Show::SEAT_MAP_THEATERS);
+                const isSeatMap = checked && seatMapTheaters.includes(checked.value);
 
-            radios.forEach(r => r.addEventListener('change', sync));
+                const anbaFields = document.getElementById('anba_ruweis_fields');
+                if (anbaFields) {
+                    anbaFields.classList.toggle('hidden', !isSeatMap);
+                }
+            }
+            
+            document.querySelectorAll('input[name="theater_type"]').forEach(radio => {
+                radio.addEventListener('change', sync);
+            });
             sync();
         });
     </script>

@@ -159,7 +159,7 @@
     // "Balcony / Hall" chip with a "from {min}" hint; everything else uses
     // the per-time ticket price.
     $priceChipFor = function ($show, $time) {
-        if (!$show || $show->theater_type !== ShowModel::THEATER_ANBA_RUWEIS) {
+        if (!$show || !$show->usesSeatMap()) {
             return [
                 'label'       => $time->ticket_price,
                 'label_key'   => null,

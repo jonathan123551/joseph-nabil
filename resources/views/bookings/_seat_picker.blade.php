@@ -11,6 +11,7 @@
 --}}
 
 @php
+    $theaterSlug     = $theater->slug ?? \App\Models\Show::THEATER_ANBA_RUWEIS;
     $hallPriceInt    = (int) ($hallPrice ?? 0);
     $balconyPriceInt = (int) ($balconyPrice ?? 0);
     $sectionParam    = $section ?? 'hall';
@@ -24,79 +25,45 @@
     $adminBackUrl    = $adminBackUrl ?? '';
 
     // ===== THEATER LAYOUT PRESETS =====
-    //
-    // Reusable layout registry. Each preset describes the ROW geometry of
-    // one section; the seat-picker engine (rendering, gestures, animations,
-    // admin flow) is shared across every preset. Adding a new theater
-    // layout = adding a new preset entry — no JS engine changes needed.
-    //
-    //   rowsOrder       : visual top→bottom row sequence. The literal
-    //                     'GAP' inserts a 1.5×ROW_PITCH walkway/gap in
-    //                     the geometry (NOT a CSS margin) — this is how
-    //                     the balcony walkway between C and D is drawn.
-    //                     'GAP_HALF' inserts a 0.75×ROW_PITCH separator
-    //                     (half the size of 'GAP') — a subtle visual
-    //                     break, NOT a full aisle. Used between Q and R
-    //                     in the hall preset.
-    //   rightShiftSteps : per-row outermost wing offset, in HALF-SEAT
-    //                     units. 0 = wings flush with center column;
-    //                     positive = wings pushed outward (cinematic fan);
-    //                     negative = wings pulled inward (back-row stagger).
-    //   noCenterAnchors : for rows that have no center column, the row
-    //                     letter to ANCHOR each wing's inner edge to.
-    //                     Object cast forces JSON object (not array).
-    //   adminOnlyCenter : rows whose center seats are admin-only and
-    //                     therefore skipped during render. Currently empty
-    //                     for the hall preset — row Q's historical 9-seat
-    //                     center block was retired (see the
-    //                     2026-05-09 drop_anba_ruweis_q_center migration).
     $presets = [
-        'hall' => [
-            // 'GAP_HALF' between Q and R adds a subtle vertical separator
-            // (0.75×ROW_PITCH ≈ 22.5 px extra), about half the size of the
-            // H↔I walkway. Not a full aisle — a gentle visual hint that R
-            // is the offset back-row.
+        \App\Models\Show::THEATER_ANBA_RUWEIS . '_hall' => [
             'rowsOrder'        => ['A','B','C','D','E','F','G','H','GAP','I','J','K','L','M','N','O','P','Q','GAP_HALF','R'],
             'rightShiftSteps'  => (object) [
                 'Q' => 0,    'P' => 1,    'O' => 2,    'N' => 3,
                 'M' => 3.0,  'L' => 3.2,  'K' => 3.4,  'J' => 3.6, 'I' => 4,
                 'H' => 5,    'G' => 6,    'F' => 7,    'E' => 8,   'D' => 9, 'C' => 10,
                 'B' => 10.2, 'A' => 11.2,
-                // Row R: NEGATIVE step = wings pulled INWARD relative to Q
-                // (the anchor). -2 = one full seat width inward — R's
-                // innermost seats sit visibly inside Q's innermost seats,
-                // a pronounced back-row sight-line stagger.
                 'R' => -2,
             ],
-            // Q is the anchor for R as well so R's inner edge lines up with
-            // Q's inner edge (both anchor to P's center column). Without
-            // this, R would anchor to Q (which has no center column) and
-            // its inner edge would collapse onto CX ± AISLE_GAP — far
-            // inside Q's inner edge.
             'noCenterAnchors'  => (object) ['A' => 'B', 'Q' => 'P', 'R' => 'P'],
             'adminOnlyCenter'  => [],
         ],
-        // anba_ruweis_ballacon — 8-row premium balcony tier.
-        // Rows A/B/C carry the central premium block (left + center + right);
-        // rows D–H span the rest of the balcony as left + right only.
-        // The 'GAP' between C and D produces a real walkway (geometry, not CSS).
-        'balcony' => [
+        \App\Models\Show::THEATER_ANBA_RUWEIS . '_balcony' => [
             'rowsOrder'        => ['A','B','C','GAP','D','E','F','G','H'],
             'rightShiftSteps'  => (object) [
-                // Front group with center column — flush, no outward fan.
                 'A' => 0,    'B' => 0,    'C' => 0,
-                // Mid (no center) — gentle progressive widening front→back.
                 'D' => 0.5,  'E' => 1.0,  'F' => 1.5,
-                // Back (no center, 16-seat wings) — widest fan.
                 'G' => 2.5,  'H' => 3.0,
             ],
-            // D–H have no center column; anchor each wing's inner edge to
-            // row C's center column so the layout stays vertically aligned.
             'noCenterAnchors'  => (object) ['D' => 'C', 'E' => 'C', 'F' => 'C', 'G' => 'C', 'H' => 'C'],
             'adminOnlyCenter'  => [],
         ],
+        'azbet-el-nakhl_hall' => [
+            'rowsOrder'        => ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O'],
+            'rightShiftSteps'  => (object) [],
+            'noCenterAnchors'  => (object) [],
+            'adminOnlyCenter'  => [],
+        ],
+        'azbet-el-nakhl_balcony' => [
+            'rowsOrder'        => ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q'],
+            'rightShiftSteps'  => (object) [],
+            'noCenterAnchors'  => (object) [],
+            'adminOnlyCenter'  => [],
+        ],
     ];
-    $preset       = $presets[$sectionParam] ?? $presets['hall'];
+    
+    $presetKey    = $theaterSlug . '_' . $sectionParam;
+    $preset       = $presets[$presetKey] ?? $presets[\App\Models\Show::THEATER_ANBA_RUWEIS . '_hall'];
 
     // Seats for THIS preset only. Hall seats remain reachable under the
     // 'hall' key; balcony seats live under 'balcony' (added by the

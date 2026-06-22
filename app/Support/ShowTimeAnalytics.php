@@ -68,7 +68,7 @@ class ShowTimeAnalytics
     {
         $show = $showTime->show;
         $usesSectionPricing = $show
-            && $show->theater_type === Show::THEATER_ANBA_RUWEIS;
+            && $show->usesSeatMap();
 
         $bookings = $showTime->bookings ?? collect();
 

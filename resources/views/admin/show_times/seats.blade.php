@@ -7,7 +7,7 @@
     Admin seat-management.
 
     Renders the EXACT same canvas-based seat picker the customer sees during
-    booking (`bookings._anba_seat_picker`) — same `computeLayout()`, same
+    booking (`bookings._seat_picker`) — same `computeLayout()`, same
     `STEP`/`RIGHT_SHIFT_STEPS`, same pinch/pan/zoom engine — and only flips
     the click-handler / dock / save semantics into admin mode. That gives
     the admin "the real customer seat picker with admin powers" without
@@ -222,7 +222,7 @@
     </div>
 @endif
 
-@include('bookings._anba_seat_picker', [
+@include('bookings._seat_picker', [
     'showTime'         => $showTime,
     'section'          => $adminSection,
     'seatsByRow'       => $seatsByRow ?? [],

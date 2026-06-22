@@ -10,7 +10,7 @@
      (no nav, no footer, no surrounding cards), with the canvas scaled
      to fit the screen so the user never has to scroll.
 ===================================================================== --}}
-@include('bookings._anba_seat_picker', [
+@include('bookings._seat_picker', [
     'showTime'         => $showTime,
     'section'          => $section ?? 'hall',
     'seatsByRow'       => $seatsByRow ?? [],

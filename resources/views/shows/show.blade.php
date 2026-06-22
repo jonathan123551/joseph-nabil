@@ -7,7 +7,7 @@
 @php
     use App\Models\Show as ShowModel;
 
-    $usesSectionPricing = $show->theater_type === ShowModel::THEATER_ANBA_RUWEIS;
+    $usesSectionPricing = $show->usesSeatMap();
     $sectionPrices = [];
     if ($usesSectionPricing) {
         if ((int) ($show->hall_price    ?? 0) > 0) $sectionPrices[] = (int) $show->hall_price;
