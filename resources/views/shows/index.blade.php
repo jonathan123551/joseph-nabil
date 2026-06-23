@@ -24,8 +24,7 @@
     $totalSeats = $shows->sum(function ($s) {
         return (int) $s->showTimes->sum('total_tickets');
     });
-    $featured = $shows->first();
-    $rest     = $shows->slice(1)->values();
+    // No featured logic - all shows are rendered in a flat grid.
 
     // Cast / credits for العباد. Cast is intentionally a static array in
     // the view (not a DB table) — it's tightly coupled to the production,
@@ -189,7 +188,7 @@
     // homepage still works with zero data.
     //
     // Flow: Homepage → Show page → Choose showtime → Booking.
-    $heroBookHref  = $featured ? route('shows.show', $featured) : '#shows-grid';
+    $heroBookHref  = '#shows-grid';
     $heroBookLabel = 'احجز الآن';
 @endphp
 
@@ -354,6 +353,7 @@
         <div class="pt-alebad-hero-cta">
             <a href="{{ $heroBookHref }}"
                class="pt-alebad-cta pt-alebad-cta-primary prism-btn prism-btn-gold pt-cinema-magnet"
+               data-pt-smooth-anchor
                data-i18n="btn_book_now">
                 <span>{{ $heroBookLabel }}</span>
                 <span class="pt-arrow-rtl" aria-hidden="true">←</span>
@@ -1032,83 +1032,6 @@
         </div>
     </div>
 
-    @if($featured)
-        @php $featuredHint = $showHint($featured); @endphp
-        <article class="pt-cine-featured pt-cine-stagger"
-                 aria-labelledby="pt-cine-featured-title"
-                 data-pt-show-card
-                 data-show-id="{{ $featured->id }}">
-            <div class="pt-cine-featured-poster">
-                @if($featured->poster_path)
-                    {{-- W3#6: featured poster is above the fold — eager + high
-                         priority so the cinematic hero paints fast on mobile.
-                         Grid posters below stay lazy. --}}
-                    <img src="{{ $featured->poster_path }}" alt="{{ $featured->title }}" loading="eager" decoding="async" fetchpriority="high">
-                @else
-                    <div class="pt-cine-featured-poster-empty" data-i18n="shows_no_poster">بدون بوستر</div>
-                @endif
-                <span class="pt-cine-featured-badge">
-                    <span class="prism-dot prism-dot-amber"></span>
-                    <span data-i18n="shows_eyebrow_featured">عرض مميز</span>
-                </span>
-                @if($featuredHint)
-                    <span class="prism-ribbon prism-ribbon-{{ $featuredHint['kind'] }} pt-show-ribbon">
-                        @if($featuredHint['kind'] === 'last')
-                            <span data-i18n="ribbon_last_n"
-                                  data-i18n-vars='{"n": {{ $featuredHint['n'] }} }'>آخر {{ $featuredHint['n'] }} مقاعد</span>
-                        @elseif($featuredHint['kind'] === 'fast')
-                            <span data-i18n="ribbon_selling_fast">يُحجز بسرعة</span>
-                        @else
-                            <span data-i18n="ribbon_trending">الأكثر طلبًا</span>
-                        @endif
-                    </span>
-                @endif
-                <button type="button"
-                        class="prism-heart-btn pt-show-heart"
-                        data-pt-fav="{{ $featured->id }}"
-                        data-i18n-attr="aria-label:fav_save_aria"
-                        aria-label="حفظ في المفضلة"
-                        aria-pressed="false">
-                    <span class="heart-glyph" aria-hidden="true"></span>
-                </button>
-            </div>
-            <div class="pt-cine-featured-body">
-                <h3 id="pt-cine-featured-title" class="pt-cine-featured-title">{{ $featured->title }}</h3>
-                <p class="pt-cine-featured-desc">{{ $featured->description }}</p>
-
-                <div class="pt-cine-featured-times">
-                    @forelse($featured->showTimes->take(3) as $time)
-                        <div class="pt-cine-featured-time">
-                            <span class="pt-cine-featured-time-when">
-                                {{ $time->date->format('d/m/Y') }} · {{ \Carbon\Carbon::parse($time->time)->format('g:i A') }}
-                            </span>
-                            @php $chip = $priceChipFor($featured, $time); @endphp
-                            <span class="pt-cine-featured-time-price">
-                                @if (!empty($chip['label_key']))
-                                    <span data-i18n="{{ $chip['label_key'] }}">{{ $chip['label'] }}</span>
-                                @else
-                                    {{ $chip['label'] }}
-                                @endif
-                                @if (!empty($chip['unit']))
-                                    <span class="pt-cine-featured-time-unit">{{ $chip['unit'] }}</span>
-                                @elseif (!empty($chip['starts_from']))
-                                    <span class="pt-cine-featured-time-unit">· <span data-i18n="shows_from">من</span> {{ $chip['starts_from'] }} <span data-i18n="shows_egp">جنيه</span></span>
-                                @endif
-                            </span>
-                        </div>
-                    @empty
-                        <div class="pt-cine-featured-empty" data-i18n="shows_no_times_card">لا توجد مواعيد متاحة حاليا.</div>
-                    @endforelse
-                </div>
-
-                <a href="{{ route('shows.show', $featured) }}" class="pt-cine-cta-primary pt-cinema-magnet">
-                    <span data-i18n="btn_details_book">تفاصيل وحجز</span>
-                    <span class="pt-arrow-rtl" aria-hidden="true">←</span>
-                </a>
-            </div>
-        </article>
-    @endif
-
     @if($shows->isEmpty())
         <div class="pt-cine-shows-empty">
             <p>
@@ -1116,9 +1039,10 @@
                 <span data-i18n="shows_empty_body">تابعنا — هنفعّل عروض جديدة قريبا.</span>
             </p>
         </div>
-    @elseif($rest->count())
+    @else
+        <h3 class="pt-alebad-section-title" style="margin-bottom: 32px; font-size: 28px; text-align: center; color: white;">العروض المتاحة</h3>
         <div class="pt-cine-shows-grid pt-cine-stagger">
-            @foreach($rest as $show)
+            @foreach($shows as $show)
                 @php $hint = $showHint($show); @endphp
                 <article class="pt-cine-show-card pt-cinema-magnet"
                          data-pt-show-card
@@ -1155,17 +1079,48 @@
                     </button>
 
                     <div class="pt-cine-show-card-body">
-                        <h3 class="pt-cine-show-card-title">{{ $show->title }}</h3>
-                        <p class="pt-cine-show-card-desc">{{ $show->description }}</p>
+                        <h3 class="pt-cine-show-card-title" style="margin-bottom: 4px;">{{ $show->title }}</h3>
+                        <p class="pt-cine-show-card-theater" style="color: rgba(255, 255, 255, 0.7); font-size: 0.9rem; margin-top: 0; margin-bottom: 16px;">
+                            <span class="prism-dot prism-dot-gold" style="display:inline-block; margin-inline-end:6px;"></span>
+                            {{ \App\Models\Show::THEATER_TYPES[$show->theater_type] ?? 'غير محدد' }}
+                        </p>
 
-                        <div class="pt-cine-show-card-foot">
-                            <span class="pt-cine-show-card-times">
-                                <span class="prism-dot prism-dot-emerald"></span>
-                                {{ $show->showTimes->count() }} <span data-i18n="shows_pill_times">موعد متاح</span>
-                            </span>
-                            <a href="{{ route('shows.show', $show) }}" class="pt-cine-cta-mini">
-                                <span data-i18n="btn_details_book">تفاصيل وحجز</span>
-                                <span class="pt-arrow-rtl" aria-hidden="true">←</span>
+                        <div class="pt-cine-show-card-times-list" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px;">
+                            @forelse($show->showTimes->take(3) as $time)
+                                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; padding: 6px 10px; background: rgba(255, 255, 255, 0.05); border-radius: 6px;">
+                                    <span>
+                                        {{ $time->date->format('d/m/Y') }} · {{ \Carbon\Carbon::parse($time->time)->format('g:i A') }}
+                                    </span>
+                                    @php $chip = $priceChipFor($show, $time); @endphp
+                                    <span style="color: var(--gold-400);">
+                                        @if (!empty($chip['label_key']))
+                                            <span data-i18n="{{ $chip['label_key'] }}">{{ $chip['label'] }}</span>
+                                        @else
+                                            {{ $chip['label'] }}
+                                        @endif
+                                        @if (!empty($chip['unit']))
+                                            <span>{{ $chip['unit'] }}</span>
+                                        @elseif (!empty($chip['starts_from']))
+                                            <span>· <span data-i18n="shows_from">من</span> {{ $chip['starts_from'] }} <span data-i18n="shows_egp">جنيه</span></span>
+                                        @endif
+                                    </span>
+                                </div>
+                            @empty
+                                <div style="font-size: 0.85rem; color: rgba(255,255,255,0.5);">لا توجد مواعيد متاحة حاليا.</div>
+                            @endforelse
+                            @if($show->showTimes->count() > 3)
+                                <div style="font-size: 0.8rem; color: rgba(255,255,255,0.5); text-align: center;">
+                                    + {{ $show->showTimes->count() - 3 }} مواعيد أخرى
+                                </div>
+                            @endif
+                        </div>
+
+                        <div class="pt-cine-show-card-foot" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-top: none; padding-top: 0; margin-top: auto;">
+                            <a href="{{ route('shows.show', $show) }}" class="prism-btn prism-btn-ghost" style="width: 100%; justify-content: center; padding: 10px;">
+                                <span>التفاصيل</span>
+                            </a>
+                            <a href="{{ route('shows.show', $show) }}" class="prism-btn prism-btn-gold" style="width: 100%; justify-content: center; padding: 10px;">
+                                <span>احجز الآن</span>
                             </a>
                         </div>
                     </div>

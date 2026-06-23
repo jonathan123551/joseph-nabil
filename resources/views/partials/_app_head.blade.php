@@ -5926,14 +5926,12 @@
             position: relative;
             z-index: 2;
             display: grid;
-            grid-template-columns: 1fr;
-            gap: 16px;
-            max-width: 1080px;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+            max-width: 1200px;
             width: 100%;
             margin: 0 auto;
         }
-        @media (min-width: 600px) { .pt-cine-shows-grid { grid-template-columns: 1fr 1fr; } }
-        @media (min-width: 1024px) { .pt-cine-shows-grid { grid-template-columns: 1fr 1fr 1fr; } }
         .pt-cine-show-card {
             position: relative;
             border-radius: 22px;
