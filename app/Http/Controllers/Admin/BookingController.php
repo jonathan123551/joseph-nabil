@@ -415,7 +415,7 @@ class BookingController extends Controller
      | TEMPLATE-BASED RESEND (shared)
      |
      | Re-deliver tickets via the approved WhatsApp TEMPLATE
-     | (config('whatsapp.ticket_template') === 'ticket').
+     | (config('whatsapp.ticket_template') === 'ticket_clean_final').
      |
      | A template — NOT a free-form image — is used on EVERY resend path so
      | it works OUTSIDE Meta's 24-hour customer-service window. A customer can

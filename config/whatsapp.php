@@ -19,7 +19,7 @@ return [
     | 24h window in which the QR image is delivered by the webhook.
     |
     */
-    'ticket_template' => env('WHATSAPP_TICKET_TEMPLATE', 'ticket'),
+    'ticket_template' => env('WHATSAPP_TICKET_TEMPLATE', 'ticket_clean_final'),
     'ticket_template_lang' => env('WHATSAPP_TICKET_TEMPLATE_LANG', 'ar_EG'),
 
     /*
