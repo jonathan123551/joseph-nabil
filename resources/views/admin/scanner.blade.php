@@ -137,26 +137,33 @@
 
     <div class="scan-sheet-card" data-scan-card>
 
-        {{-- Status badge — color reflects ok / used / error. --}}
+        {{-- FULL WIDTH SECTION BANNER (Only visible when section matches) --}}
+        <div class="scan-section-banner" data-scan-section-banner hidden>
+            <span class="scan-section-banner-text" data-scan-section-banner-text>—</span>
+        </div>
+
+        {{-- Huge Emoji Status Card --}}
+        <div class="scan-status-emoji-card" data-scan-status-emoji-card hidden>
+            <span data-scan-status-emoji></span>
+        </div>
+
+        {{-- Attendee Name --}}
+        <div class="scan-sheet-name" id="scan-sheet-title" data-scan-name>—</div>
+
+        {{-- BIG SEAT BADGE (New single-label format e.g. 🎟️ H14) --}}
+        <div class="scan-seat-hero" data-scan-seat-hero hidden>
+            <span class="scan-seat-hero-label" data-scan-seat-hero-label>—</span>
+        </div>
+
+        {{-- Booking Reference --}}
+        <div class="scan-sheet-ref" data-scan-ref></div>
+
+        {{-- Ticket Status Badge (ok/used/error) --}}
         <div class="scan-sheet-badge" data-scan-badge>
             <span class="scan-sheet-badge-icon" data-scan-icon>✓</span>
             <span class="scan-sheet-badge-text" data-scan-badge-text>
                 دخول مسموح
             </span>
-        </div>
-
-        {{-- Attendee — large, prominent. PR #70: per-ticket identity
-             so this name is the holder of THIS specific QR, not the
-             booking owner. --}}
-        <div class="scan-sheet-name" id="scan-sheet-title" data-scan-name>—</div>
-        <div class="scan-sheet-ref" data-scan-ref></div>
-
-        {{-- BIG SEAT BADGE — readable across an event entrance.
-             Hidden on tickets that don't have a specific seat (manual
-             / "Other" venue bookings). --}}
-        <div class="scan-seat-hero" data-scan-seat-hero hidden>
-            <span class="scan-seat-hero-section" data-scan-seat-hero-section>—</span>
-            <span class="scan-seat-hero-label"   data-scan-seat-hero-label>—</span>
         </div>
 
         {{-- Show / showtime --}}
@@ -534,6 +541,54 @@
 .scan-sheet[data-state="visible"] .scan-sheet-card {
     transform: translateY(0) scale(1);
 }
+
+/* Hall Theme Override */
+.scan-sheet.theme-hall .scan-sheet-card {
+    border-color: rgba(16, 185, 129, 0.4);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 48px -22px rgba(0,0,0,0.85), 0 0 32px rgba(16, 185, 129, 0.3);
+}
+.scan-sheet.theme-hall .scan-seat-hero {
+    border-color: rgba(16, 185, 129, 0.5);
+    background: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.1), transparent 60%), linear-gradient(180deg, rgba(20,24,38,0.96), rgba(8,10,20,0.96));
+}
+
+/* Balcony Theme Override */
+.scan-sheet.theme-balcony .scan-sheet-card {
+    border-color: rgba(245, 158, 11, 0.4);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 48px -22px rgba(0,0,0,0.85), 0 0 32px rgba(245, 158, 11, 0.3);
+}
+.scan-sheet.theme-balcony .scan-seat-hero {
+    border-color: rgba(245, 158, 11, 0.5);
+    background: radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.1), transparent 60%), linear-gradient(180deg, rgba(20,24,38,0.96), rgba(8,10,20,0.96));
+}
+
+.scan-section-banner {
+    text-align: center;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: .02em;
+}
+.scan-section-banner[hidden] { display: none; }
+.scan-sheet.theme-hall .scan-section-banner {
+    background: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+.scan-sheet.theme-balcony .scan-section-banner {
+    background: rgba(245, 158, 11, 0.15);
+    color: #f59e0b;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.scan-status-emoji-card {
+    text-align: center;
+    font-size: 42px;
+    margin: 8px 0;
+}
+.scan-status-emoji-card[hidden] { display: none; }
+
 .scan-sheet[data-result="ok"]    .scan-sheet-card { border-color: rgba(110,231,183,0.55); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 48px -22px rgba(0,0,0,0.85), 0 0 36px rgba(52,211,153,0.30); }
 .scan-sheet[data-result="used"]  .scan-sheet-card { border-color: rgba(254,240,138,0.55); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 48px -22px rgba(0,0,0,0.85), 0 0 36px rgba(251,191,36,0.30); }
 .scan-sheet[data-result="error"] .scan-sheet-card { border-color: rgba(253,164,175,0.55); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 48px -22px rgba(0,0,0,0.85), 0 0 36px rgba(251,113,133,0.30); }
@@ -643,13 +698,6 @@
     text-align: center;
 }
 .scan-seat-hero[hidden] { display: none; }
-.scan-seat-hero-section {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: .26em;
-    text-transform: uppercase;
-    color: var(--prism-text-3);
-}
 .scan-seat-hero-label {
     font-size: 56px;
     font-weight: 900;
@@ -1234,17 +1282,43 @@
         const timeStr = p.time || '';
         $sheetWhen.textContent = [dateStr, timeStr].filter(Boolean).join(' · ') || '—';
 
-        // BIG SEAT BADGE — the headline seat for THIS QR. Falls back
-        // gracefully for tickets without a specific seat (manual /
-        // "Other" venue bookings, or pre-PR-70 legacy rows the
-        // back-fill missed).
+        // FULL WIDTH SECTION BANNER & HUGE EMOJI CARD & THEME
+        const $banner     = $sheet.querySelector('[data-scan-section-banner]');
+        const $bannerText = $sheet.querySelector('[data-scan-section-banner-text]');
+        const $emojiCard  = $sheet.querySelector('[data-scan-status-emoji-card]');
+        const $emoji      = $sheet.querySelector('[data-scan-status-emoji]');
+        
+        $sheet.classList.remove('theme-hall', 'theme-balcony');
+        
+        let sectionType = '';
+        if (p.seat && p.seat.section) {
+            sectionType = ('' + p.seat.section).toLowerCase();
+        }
+
+        if (sectionType === 'hall') {
+            $sheet.classList.add('theme-hall');
+            $bannerText.textContent = '🎭 الصالة';
+            $banner.hidden = false;
+            $emoji.textContent = '🟢 الصالة';
+            $emojiCard.hidden = false;
+        } else if (sectionType === 'balcony') {
+            $sheet.classList.add('theme-balcony');
+            $bannerText.textContent = '🏛️ البلكون';
+            $banner.hidden = false;
+            $emoji.textContent = '🟠 البلكون';
+            $emojiCard.hidden = false;
+        } else {
+            $banner.hidden = true;
+            $emojiCard.hidden = true;
+        }
+
+        // BIG SEAT BADGE — readable across an event entrance.
         const heroSeat = (p.seat && (p.seat.label || p.seat.row_letter))
             ? p.seat
             : null;
         if (heroSeat) {
-            $sheetHeroSec.textContent = sectionLabel(heroSeat.section);
-            $sheetHeroLbl.textContent = heroSeat.label
-                || ((heroSeat.row_letter || '') + (heroSeat.seat_number || ''));
+            const rawLabel = heroSeat.label || ((heroSeat.row_letter || '') + (heroSeat.seat_number || ''));
+            $sheetHeroLbl.textContent = '🎟️ ' + rawLabel;
             $sheetHero.hidden = false;
         } else {
             $sheetHero.hidden = true;
@@ -1299,9 +1373,27 @@
     });
 
     /* ============================================================
-       Backend round-trip
+       Backend round-trip + Session Stability
        ============================================================ */
+    // Watchdog: If no successful scan for 10 minutes, hard reload to
+    // ensure camera and memory stay pristine during long events.
+    let lastInteractionAt = Date.now();
+    setInterval(() => {
+        if (Date.now() - lastInteractionAt > 10 * 60 * 1000) {
+            console.log('Scanner idle for 10 minutes, triggering auto-reload...');
+            location.reload();
+        }
+    }, 60000);
+
+    // Keep-alive: Silently ping the backend every 60s to prevent the
+    // Laravel CSRF token / session from expiring while the operator
+    // waits at the gate.
+    setInterval(() => {
+        fetch('{{ url('/sanctum/csrf-cookie') }}', { method: 'GET' }).catch(() => {});
+    }, 60000);
+
     function check(code) {
+        lastInteractionAt = Date.now(); // Reset 10m watchdog on every attempt
         fetch('{{ route('admin.scanner.check') }}', {
             method:  'POST',
             headers: {
@@ -1311,8 +1403,16 @@
             },
             body: JSON.stringify({ code }),
         })
-        .then((r) => r.json())
+        .then((r) => {
+            if (r.status === 419 || r.status === 401) {
+                alert(tt('adm_scanner_session_expired', 'انتهت صلاحية الجلسة، سيتم تحديث الصفحة.'));
+                location.reload();
+                return Promise.reject('session_expired');
+            }
+            return r.json();
+        })
         .then((d) => {
+            console.log(`[Scan] code: ${code} | status: ${d.status}`);
             if (d.status === 'ok') {
                 setStatus(tt('adm_scanner_ok', '✅ دخول مسموح'), 'ok');
                 vibrate('ok');  beep('ok');
@@ -1327,7 +1427,9 @@
                 showSheet('error', d || {});
             }
         })
-        .catch(() => {
+        .catch((err) => {
+            if (err === 'session_expired') return;
+            console.error('[Scan Error]', err);
             setStatus(tt('adm_scanner_network_err', '⚠️ تعذّر الاتصال'), 'error');
             vibrate('error');
         })
