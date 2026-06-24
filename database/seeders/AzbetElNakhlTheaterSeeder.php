@@ -16,15 +16,18 @@ class AzbetElNakhlTheaterSeeder extends Seeder
             ['name' => 'مسرح عزبة النخل']
         );
 
+        // Clear existing seats for this theater to avoid ghost seats
+        DB::table('seats')->where('theater_id', $theater->id)->delete();
+
         $now = now();
-        $rows_to_upsert = [];
+        $rows_to_insert = [];
 
         $hallRows = $this->hallLayout();
         foreach ($hallRows as $row) {
             foreach (['left', 'right'] as $side) {
                 $numbers = $row[$side] ?? [];
                 foreach ($numbers as $i => $seatNumber) {
-                    $rows_to_upsert[] = [
+                    $rows_to_insert[] = [
                         'theater_id' => $theater->id,
                         'section' => Theater::SECTION_HALL,
                         'row_letter' => $row['row'],
@@ -43,7 +46,7 @@ class AzbetElNakhlTheaterSeeder extends Seeder
             foreach (['left', 'right'] as $side) {
                 $numbers = $row[$side] ?? [];
                 foreach ($numbers as $i => $seatNumber) {
-                    $rows_to_upsert[] = [
+                    $rows_to_insert[] = [
                         'theater_id' => $theater->id,
                         'section' => Theater::SECTION_BALCONY,
                         'row_letter' => $row['row'],
@@ -57,17 +60,8 @@ class AzbetElNakhlTheaterSeeder extends Seeder
             }
         }
 
-        $rows_to_upsert = Collection::make($rows_to_upsert)
-            ->unique(fn ($r) => $r['theater_id'].'|'.$r['section'].'|'.$r['row_letter'].'|'.$r['seat_number'])
-            ->values()
-            ->all();
-
-        foreach (array_chunk($rows_to_upsert, 200) as $chunk) {
-            DB::table('seats')->upsert(
-                $chunk,
-                ['theater_id', 'section', 'row_letter', 'seat_number'],
-                ['group_side', 'display_order', 'updated_at']
-            );
+        foreach (array_chunk($rows_to_insert, 200) as $chunk) {
+            DB::table('seats')->insert($chunk);
         }
     }
 
@@ -78,8 +72,10 @@ class AzbetElNakhlTheaterSeeder extends Seeder
         foreach ($rowLetters as $letter) {
             $rows[] = [
                 'row' => $letter,
-                'left' => [21, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1],
-                'right' => [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22],
+                // Left side: 1 to 11
+                'left' => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+                // Right side: 12 to 22
+                'right' => [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22],
             ];
         }
         return $rows;
@@ -88,12 +84,14 @@ class AzbetElNakhlTheaterSeeder extends Seeder
     private function balconyLayout(): array
     {
         $rows = [];
-        $rowLetters = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q'];
+        $rowLetters = ['P','Q','R','S','T','U','V','W','X','Y','Z','AA','AB','AC','AD','AE','AF','AG','AH'];
         foreach ($rowLetters as $letter) {
             $rows[] = [
                 'row' => $letter,
-                'left' => [11, 9, 7, 5, 3, 1],
-                'right' => [2, 4, 6, 8, 10, 12],
+                // Left side: 1 to 6
+                'left' => [1, 2, 3, 4, 5, 6],
+                // Right side: 7 to 12
+                'right' => [7, 8, 9, 10, 11, 12],
             ];
         }
         return $rows;
