@@ -39,6 +39,16 @@ class ScannerController extends Controller
             ->first();
 
         if (!$ticket) {
+            \Illuminate\Support\Facades\Log::channel('scanner')->info('Scan Attempt', [
+                'timestamp' => now()->toDateTimeString(),
+                'ticket_id' => null,
+                'booking_id' => null,
+                'attendee_name' => null,
+                'seat_code' => null,
+                'section' => null,
+                'result' => 'invalid',
+                'raw_code' => $code,
+            ]);
             return response()->json([
                 'status'  => 'error',
                 'message' => 'غير موجود',
@@ -46,6 +56,16 @@ class ScannerController extends Controller
         }
 
         if ($ticket->booking->status !== 'approved') {
+            \Illuminate\Support\Facades\Log::channel('scanner')->info('Scan Attempt', [
+                'timestamp' => now()->toDateTimeString(),
+                'ticket_id' => $ticket->id,
+                'booking_id' => $ticket->booking_id,
+                'attendee_name' => $ticket->name,
+                'seat_code' => null,
+                'section' => null,
+                'result' => 'invalid',
+                'raw_code' => $code,
+            ]);
             return response()->json([
                 'status'  => 'error',
                 'message' => 'غير معتمد',
@@ -108,6 +128,15 @@ class ScannerController extends Controller
         // Already scanned — return the same enriched payload but flagged
         // as "used" so the front-end shows the amber state.
         if ($ticket->scanned_at) {
+            \Illuminate\Support\Facades\Log::channel('scanner')->info('Scan Attempt', [
+                'timestamp' => now()->toDateTimeString(),
+                'ticket_id' => $ticket->id,
+                'booking_id' => $ticket->booking_id,
+                'attendee_name' => $ticket->name,
+                'seat_code' => $seatPayload ? $seatPayload['label'] : null,
+                'section' => $seatPayload ? $seatPayload['section'] : null,
+                'result' => 'already_used',
+            ]);
             return response()->json(array_merge([
                 'status'  => 'used',
                 'message' => 'تم استخدامها',
@@ -121,6 +150,16 @@ class ScannerController extends Controller
         $ticket->save();
 
         $payload['scanned_at'] = now()->format('g:i A');
+
+        \Illuminate\Support\Facades\Log::channel('scanner')->info('Scan Attempt', [
+            'timestamp' => now()->toDateTimeString(),
+            'ticket_id' => $ticket->id,
+            'booking_id' => $ticket->booking_id,
+            'attendee_name' => $ticket->name,
+            'seat_code' => $seatPayload ? $seatPayload['label'] : null,
+            'section' => $seatPayload ? $seatPayload['section'] : null,
+            'result' => 'valid',
+        ]);
 
         return response()->json(array_merge([
             'status'  => 'ok',
