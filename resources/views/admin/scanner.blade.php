@@ -142,11 +142,6 @@
             <span class="scan-section-banner-text" data-scan-section-banner-text>—</span>
         </div>
 
-        {{-- Huge Emoji Status Card --}}
-        <div class="scan-status-emoji-card" data-scan-status-emoji-card hidden>
-            <span data-scan-status-emoji></span>
-        </div>
-
         {{-- Attendee Name --}}
         <div class="scan-sheet-name" id="scan-sheet-title" data-scan-name>—</div>
 
@@ -581,13 +576,6 @@
     color: #f59e0b;
     border: 1px solid rgba(245, 158, 11, 0.3);
 }
-
-.scan-status-emoji-card {
-    text-align: center;
-    font-size: 42px;
-    margin: 8px 0;
-}
-.scan-status-emoji-card[hidden] { display: none; }
 
 .scan-sheet[data-result="ok"]    .scan-sheet-card { border-color: rgba(110,231,183,0.55); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 48px -22px rgba(0,0,0,0.85), 0 0 36px rgba(52,211,153,0.30); }
 .scan-sheet[data-result="used"]  .scan-sheet-card { border-color: rgba(254,240,138,0.55); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 48px -22px rgba(0,0,0,0.85), 0 0 36px rgba(251,191,36,0.30); }
@@ -1282,11 +1270,9 @@
         const timeStr = p.time || '';
         $sheetWhen.textContent = [dateStr, timeStr].filter(Boolean).join(' · ') || '—';
 
-        // FULL WIDTH SECTION BANNER & HUGE EMOJI CARD & THEME
+        // FULL WIDTH SECTION BANNER & THEME
         const $banner     = $sheet.querySelector('[data-scan-section-banner]');
         const $bannerText = $sheet.querySelector('[data-scan-section-banner-text]');
-        const $emojiCard  = $sheet.querySelector('[data-scan-status-emoji-card]');
-        const $emoji      = $sheet.querySelector('[data-scan-status-emoji]');
         
         $sheet.classList.remove('theme-hall', 'theme-balcony');
         
@@ -1299,17 +1285,12 @@
             $sheet.classList.add('theme-hall');
             $bannerText.textContent = '🎭 الصالة';
             $banner.hidden = false;
-            $emoji.textContent = '🟢 الصالة';
-            $emojiCard.hidden = false;
         } else if (sectionType === 'balcony') {
             $sheet.classList.add('theme-balcony');
             $bannerText.textContent = '🏛️ البلكون';
             $banner.hidden = false;
-            $emoji.textContent = '🟠 البلكون';
-            $emojiCard.hidden = false;
         } else {
             $banner.hidden = true;
-            $emojiCard.hidden = true;
         }
 
         // BIG SEAT BADGE — readable across an event entrance.
